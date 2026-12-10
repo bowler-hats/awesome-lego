@@ -2,7 +2,7 @@
 
 *Maintainer's working notes, in French: brief of the batches that align this repository with the rules of the bowler-hats organization.*
 
-Cahier écrit le 10/12/2026 ; lignes AL-115 à AL-121 de `dev/registre.md`. Source : les règles des dépôts de l'organisation tranchées par le mainteneur le 08/12/2026 (PR exigée et squash seul, aucun contournement permanent ; numéro calculé par changie depuis un fragment et écrit dans la demande avant la fusion, « voie D » ; sessions qui fusionnent au vert, mot du mainteneur pour une demande sensible ; Renovate seul ; versions `X.Y.Z` et CHANGELOG au format unique), et son plan de pose (hors dépôt), lot 0 et lot C, dont ce dépôt porte les sous-lots 0.2, 0.3, 0.5, 0.7, 0.8 et la vérification du lot C. Rien ici ne touche un réglage, un ruleset, un secret ni un environnement : ce sont des gestes du mainteneur.
+Cahier écrit le 10/12/2026 ; lignes AL-116 à AL-119 et AL-121 à AL-123 de `dev/registre.md`, AL-115 et AL-120 de `dev/registre-clos.md`. Source : les règles des dépôts de l'organisation tranchées par le mainteneur le 08/12/2026 (PR exigée et squash seul, aucun contournement permanent ; numéro calculé par changie depuis un fragment et écrit dans la demande avant la fusion, « voie D » ; sessions qui fusionnent au vert, mot du mainteneur pour une demande sensible ; Renovate seul ; versions `X.Y.Z` et CHANGELOG au format unique), et l'ordre de pose de ces règles (hors dépôt), dont ce dépôt porte la consigne de fusion, la voie D, l'environnement des secrets, la séparation des jobs à droits, l'épinglage des images et la vérification du job `check`. Rien ici ne touche un réglage, un ruleset, un secret ni un environnement : ce sont des gestes du mainteneur.
 
 ## Ordre et demandes
 
@@ -30,10 +30,11 @@ Une demande par lot, sur la branche de la session, recréée depuis `main` aprè
 3. Numéros `X.Y.Z` (la v4.15 est suivie de 4.16.0 ou 4.15.1 ; les étiquettes anciennes gardent leur nom) ; section `## vX.Y.Z (AAAA-MM-JJ)`, deux phrases, 550 signes au plus.
 4. Après la fusion, aucun workflow n'écrit sur `main` : le commit de squash porte déjà le numéro (`git show origin/main --stat`) ; chaque commit de `main` depuis a sa demande (`gh api repos/bowler-hats/awesome-lego/commits/<sha>/pulls --jq length` ≥ 1) et GitHub pour committer ; Release pose l'étiquette et la version immuable (`gh release view <étiquette>`) ; Pages publie sans attendre de commit de version.
 5. `pret.sh` : une seule demande prête à la fois (il attend qu'aucune autre ne le soit, Renovate sans chemin livré excepté), met la branche à jour par fusion de `main` (jamais de rebase ni de poussée forcée), écrit le numéro, pousse, passe la demande en prête, attend le vert, fusionne par l'API sur la tête testée ; voie courte de Check quand seul le numéro a changé depuis le dernier vert.
-6. Les robots (Data fixes, Tidy, Renovate, revue mensuelle) : leur demande se fusionne par une session qui lance `pret.sh` ; le texte des documents (`CLAUDE.md`, `MAINTENANCE.md`, `contributing.md`, `dev/consigne-revue.md`) le dit, sans reste de l'ancienne voie.
+6. Les robots (Data fixes, Tidy, Renovate) : leur demande se fusionne par une session qui lance `pret.sh` ; la revue mensuelle garde la fusion par le mainteneur tant qu'AL-123 n'est pas tranché, son fragment passe au format de changie ; le texte des documents (`CLAUDE.md`, `MAINTENANCE.md`, `contributing.md`, `dev/consigne-revue.md`) le dit, sans reste de l'ancienne voie.
 7. Les aperçus donnent dans leur bandeau le numéro que la fusion donnerait.
 8. Mesure des collisions : chaque passage de `pret.sh` dit s'il a dû attendre une autre demande ou renuméroter ; le relevé va à la ligne AL-116.
 9. Tests, `actionlint`, `zizmor --offline`, `build.py --check` et Check verts.
+10. Page À propos (AL-122) : la clé `c4d` dit, dans les deux langues, des contrôles puis une fusion au vert, le mot du mainteneur pour une demande sensible ; mêmes faits en anglais et en français.
 
 ### b1-jobs (0.7)
 1. Aucun job qui tient un droit d'écriture du contenu, une clé ou un jeton n'exécute un fichier du dépôt : un job sans droit construit l'artefact (notes, patch), le job à droits le télécharge et le publie avec des actions épinglées et des `run:` en ligne.
