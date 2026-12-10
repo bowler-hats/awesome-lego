@@ -1,9 +1,8 @@
 name: Scorecard
 on:
-  push:
-    branches: [main]
   schedule:
-    - cron: "43 4 * * 2"   # Tuesdays
+    - cron: "43 4 * * 2"   # Tuesdays: once a week, for the badge only (a change of the rules shows the next Tuesday)
+  workflow_dispatch:
 permissions: {}
 jobs:
   analysis:
@@ -24,3 +23,4 @@ jobs:
           results_file: results.sarif   # required by the action; the score is published for the badge, not sent to code scanning
           results_format: sarif
           publish_results: true
+          fail_on_publish_error: true   # a refused publication fails the run instead of leaving the badge stale

@@ -17,7 +17,7 @@
   ],
   "packageRules": [
     {
-      "description": "GitHub Actions: one grouped pull request, apart from the packages of the website; a moved tag (a digest update) stays in the preset's own group.",
+      "description": "GitHub Actions: one group of their own; a moved tag (a digest update of a full version tag) stays in the preset's own group.",
       "matchManagers": [
         "github-actions"
       ],
@@ -29,6 +29,17 @@
         "pin",
         "pinDigest"
       ]
+    },
+    {
+      "description": "Digest updates of actions called by a short tag (ClusterFuzzLite's v1): in the same group, since they are not a moved full version tag.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "matchCurrentValue": "!/^v?\\d+\\.\\d+\\.\\d+$/",
+      "groupName": "GitHub Actions"
     },
     {
       "description": "Packages whose files the website keeps in the repository: the pull request needs scripts/vendor.py.",
