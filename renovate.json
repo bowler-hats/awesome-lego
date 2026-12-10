@@ -39,7 +39,7 @@
         "terser"
       ],
       "prBodyNotes": [
-        "Files of this package are kept in the repository: on this branch, run `npm ci --ignore-scripts && python3 scripts/vendor.py && python3 scripts/build.py --check` and commit the files `vendor.py` changed, nothing else (README.md and full-list.md are left to the Version workflow), before merging (Check fails until then)."
+        "Files of this package are kept in the repository: on this branch, run `npm ci --ignore-scripts && python3 scripts/vendor.py && python3 scripts/build.py --check --draft` and commit the files `vendor.py` changed, nothing else (README.md and full-list.md are written by scripts/pret.sh), before merging (Check fails until then)."
       ]
     },
     {

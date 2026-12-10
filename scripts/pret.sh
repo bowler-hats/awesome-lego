@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # A pull request taken to main, numbered before its merge (MAINTENANCE.md, section Versions):
 #   scripts/pret.sh <number> [--no-merge] [--approved]
-# Run in a clone of this repository, on the branch of the pull request, its work committed and pushed. In order:
-#  1. waits while another pull request is in flight (ready and numbered, as this script leaves it), up to 30 minutes;
+# Run by a session (Claude Code in the cloud: the ready_for_review call below is the one GitHub gives it there; changie
+# runs on linux amd64, scripts/changie.sh), in a clone of this repository, on the branch of the pull request, its work
+# committed and pushed; a pull request from a fork is first carried into a branch of this repository, its commits kept.
+# In order:
+#  1. waits while another pull request is in flight (ready, numbered and its checks running), up to 30 minutes;
 #  2. brings the branch up to date with main by a merge (never a rebase: no forced push); a conflict stops it;
 #  3. writes the number (scripts/changes.py number: changie), the generated files (scripts/build.py) and, when it can,
 #     the README image (scripts/readme_image.py; a stale image only warns), in one commit, and pushes it;
@@ -37,18 +40,24 @@ ref=$(pr .head.ref)
 git fetch -q origin "$ref" main
 git merge-base --is-ancestor "origin/$ref" HEAD \
   || { echo "the branch on GitHub has commits this clone lacks: git merge origin/$ref first" >&2; exit 1; }
-if pr .body | head -n 6 | grep -q '^\*\*Sensitive:' && $merge && ! $approved; then
+body=$(pr .body)   # read whole first: a pipe cut short by head would fail under pipefail
+if printf '%s\n' "$body" | sed -n 1,6p | grep -q '^\*\*Sensitive:' && $merge && ! $approved; then
   echo "#$n is sensitive: run it with --no-merge, or with --approved once the maintainer has said so" >&2; exit 1
 fi
 
-# 1. one pull request in flight at a time: the others ready and numbered (VERSION differs from main's) wait for theirs
+# 1. one pull request in flight at a time: another one ready, numbered (VERSION differs from main's) and whose checks
+#    still run is about to merge; one left red, or green and not merged, does not hold the others
 main_version=$(git show origin/main:VERSION | tr -d '[:space:]')
 while :; do
   busy=""
-  for o in $(api "repos/$repo/pulls?state=open&per_page=100" --jq ".[] | select(.draft | not) | select(.number != $n) | .number"); do
-    v=$(api "repos/$repo/contents/VERSION?ref=$(api "repos/$repo/pulls/$o" --jq .head.sha)" --jq .content 2>/dev/null | base64 -d 2>/dev/null | tr -d '[:space:]' || true)
-    [ -n "$v" ] && [ "$v" != "$main_version" ] && busy="$busy #$o"
-  done
+  others=$(api "repos/$repo/pulls?state=open&per_page=100" --jq ".[] | select(.draft | not) | select(.number != $n) | \"\(.number) \(.head.sha)\"")
+  while read -r o sha; do
+    [ -n "$o" ] || continue
+    v=$(api "repos/$repo/contents/VERSION?ref=$sha" --jq .content | base64 -d | tr -d '[:space:]')
+    [ "$v" != "$main_version" ] || continue
+    running=$(api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.status != "completed")] | length')
+    [ "$running" = 0 ] || busy="$busy #$o"
+  done <<< "$others"
   [ -z "$busy" ] && break
   [ $(( SECONDS - t0 )) -lt 1800 ] || { echo "still in flight after 30 minutes:$busy; nothing done" >&2; exit 1; }
   echo "waiting for$busy"; waited=$(( waited + 1 )); sleep 30
@@ -69,8 +78,10 @@ while :; do
     if ! git merge --no-edit -q origin/main; then
       left=$(git diff --name-only --diff-filter=U | grep -vxE "$generated" || true)
       if [ -n "$left" ]; then git merge --abort; echo "conflict with main in: $left; resolve it by a merge, then run again" >&2; exit 1; fi
-      git diff --name-only --diff-filter=U | xargs git checkout -q origin/main --
-      git add -A && git commit -q --no-edit
+      conflicted=$(git diff --name-only --diff-filter=U)
+      xargs git checkout -q origin/main -- <<< "$conflicted"
+      xargs git add -- <<< "$conflicted"
+      git commit -q --no-edit
     fi
   fi
   base=$(git rev-parse origin/main)
@@ -89,11 +100,18 @@ while :; do
   if ! git diff --cached --quiet; then
     git commit -q -m "Number: v$(tr -d '[:space:]' < VERSION)"
   fi
+  since=$(date -u -d '-5 seconds' +%Y-%m-%dT%H:%M:%SZ) triggered=false   # a few seconds for the clocks
+  [ "$(git rev-parse "origin/$ref")" = "$(git rev-parse HEAD)" ] || triggered=true
   git push -q origin "HEAD:$ref"
   head=$(git rev-parse HEAD)
-  # 4. ready, then every check of the head
-  if [ "$(pr .draft)" = true ]; then api -X POST "repos/$repo/pulls/$n/ccr/ready_for_review" > /dev/null; fi
-  sleep 10
+  # 4. ready, then every check of the head; after a push or the switch to ready, a Check run started since then
+  if [ "$(pr .draft)" = true ]; then api -X POST "repos/$repo/pulls/$n/ccr/ready_for_review" > /dev/null; triggered=true; fi
+  if $triggered; then
+    until [ "$(api "repos/$repo/commits/$head/check-runs?check_name=check&per_page=100" --jq "[.check_runs[] | select(.started_at >= \"$since\")] | length")" != 0 ]; do
+      [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "no Check run started on $head" >&2; exit 1; }
+      sleep 10
+    done
+  fi
   until [ "$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '[.check_runs[] | select(.status != "completed")] | length')" = 0 ]; do
     [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "checks still running after an hour" >&2; exit 1; }
     sleep 15

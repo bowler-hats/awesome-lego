@@ -237,6 +237,23 @@ class Numbering(unittest.TestCase):
         self.assertEqual(self.check()[0], 0)
         self.assertNotIn("Website, two sentences.", (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
 
+    def test_a_renamed_fragment_is_numbered_under_its_new_name(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.git("mv", ".changes/unreleased/a.yaml", ".changes/unreleased/b.yaml")
+        self.commit("renamed")
+        self.assertIn("version=4.16.0", self.number())
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_fragment_from_main_changed_on_the_branch_is_replayed(self):
+        self.git("checkout", "-q", "main")
+        self.fragment("n.yaml", GOOD["double.yaml"])  # of kind none: waits on main
+        self.git("checkout", "-q", "pr")
+        self.git("merge", "-q", "--no-edit", "main")
+        (self.root / ".changes/unreleased/n.yaml").write_text(GOOD["plain.yaml"], encoding="utf-8")
+        self.commit("now a minor")
+        self.assertIn("version=4.16.0", self.number())
+        self.assertEqual(self.check()[0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,7 +34,7 @@ jobs:
           echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       # the fonts that Playwright installs for Chromium (21.9 MB) came at 60 kB/s from the Ubuntu mirror on some runs, up to 6 minutes:
       # their packages are kept between runs. Kept this week, they are installed with dpkg, unchecked by apt (the cache of main is written
-      # only by runs on main; Version reads it in its job without secrets); otherwise apt checks each one against its signed index (scripts/browser.sh)
+      # only by runs on main); otherwise apt checks each one against its signed index (scripts/browser.sh)
       - name: Fonts kept by an earlier run
         id: fonts
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

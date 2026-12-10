@@ -218,12 +218,13 @@ def number(root, base=None, date=None):
 
 
 def added_fragments(base, head):
-    """{name: text} of the fragments the commits of head not on base added, as they last were: one a numbering removed
-    (the commit that removed it changed VERSION) counts, one removed by hand does not."""
+    """{name: text} of the fragments the commits of head not on base added or changed (a rename is a removal and an
+    addition), as they last were: one a numbering removed (the commit that removed it changed VERSION) counts, one
+    removed by hand does not."""
     out = {}
-    paths = set(git("log", "--no-merges", "--diff-filter=A", "--format=", "--name-only", f"{base}..{head}", "--", UNRELEASED).split())
+    paths = set(git("log", "--no-merges", "--no-renames", "--diff-filter=AM", "--format=", "--name-only", f"{base}..{head}", "--", UNRELEASED).split())
     for path in sorted(p for p in paths if not p.endswith("/.gitkeep")):
-        last = git("log", "-1", "--no-merges", "--format=%H", f"{base}..{head}", "--", path).strip()
+        last = git("log", "-1", "--no-merges", "--no-renames", "--format=%H", f"{base}..{head}", "--", path).strip()
         if subprocess.run(["git", "cat-file", "-e", f"{last}:{path}"], cwd=ROOT, capture_output=True).returncode == 0:
             out[Path(path).name] = git("show", f"{last}:{path}")
         elif "VERSION" in git("diff-tree", "--no-commit-id", "--name-only", "-r", last).split():

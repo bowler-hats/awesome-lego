@@ -37,7 +37,8 @@ jobs:
       # a ready pull request carries its number, written by scripts/pret.sh: replayed here from the branch it merges into
       - name: Fragments of .changes/ and, on a pull request, the number its fragments give
         env:
-          KIND: ${{ github.event_name != 'pull_request' && 'main' || github.event.pull_request.draft && 'draft' || 'ready' }}
+          # a pull request from a fork is read as a draft: a session carries it into a branch of this repository to number it
+          KIND: ${{ github.event_name != 'pull_request' && 'main' || (github.event.pull_request.draft || github.event.pull_request.head.repo.full_name != github.repository) && 'draft' || 'ready' }}
           BRANCH: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}   # a fork names its branches as it likes
         run: |
           case "$KIND" in
