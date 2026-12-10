@@ -1,7 +1,6 @@
-"""Fragments of changes/ and the assembly of the next version (scripts/changes.py, workflows Check and Version);
-generated files left to Version while a fragment waits (scripts/build.py). Each check fails on a planted defect."""
-import contextlib
-import io
+"""Fragments of .changes/unreleased/ and the number written in the pull request (scripts/changes.py with changie,
+scripts/pret.sh, workflow Check); generated files required up to date (scripts/build.py). Each check fails on a planted
+defect. The tests that run changie fetch it through scripts/changie.sh (pinned version and checksum)."""
 import os
 import shutil
 import subprocess
@@ -15,372 +14,252 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build  # noqa: E402
 import changes  # noqa: E402
 
-FORM = """name: Add a resource
-body:
-  - type: dropdown
-    attributes:
-      label: Category
-      options:
-        - Brands
-        - Shops
-"""
-
-CHANGELOG = """# Changelog
-
-# v4.x — Series four.
-
-## v4.4 — 2026-11-26
-Website: four four.
-
-# v3.x — Series three.
-"""
+GOOD = {
+    "plain.yaml": "kind: minor\nbody: Website, two sentences.\ntime: 2026-12-10T08:00:00Z\n",
+    "single.yaml": "kind: patch\nbody: 'Data: the entry''s address moved. Feed: `@types/node`, `<name>`.'\ntime: 2026-12-10T08:00:00.12Z\n",
+    "double.yaml": 'kind: none\nbody: "Automation: one."\n',
+    "block.yaml": "kind: major\nbody: |-\n  Data: a new format,\n  on two lines.\ntime: 2026-12-10T08:00:00+01:00\ncustom:\n  series: 'v5: the new series.'\n",
+}
+BAD = {
+    "kind.yaml": "kind: huge\nbody: 'Data: x.'\n",
+    "nobody.yaml": "kind: minor\n",
+    "paragraphs.yaml": "kind: minor\nbody: |-\n  One.\n\n  Two.\n",
+    "heading.yaml": "kind: minor\nbody: '# Heading'\n",
+    "mention.yaml": "kind: minor\nbody: 'Thanks @someone.'\n",
+    "html.yaml": "kind: minor\nbody: 'A <b> tag.'\n",
+    "series.yaml": "kind: minor\nbody: 'Data: x.'\ncustom:\n  series: 'No.'\n",
+    "noseries.yaml": "kind: major\nbody: 'Data: x.'\n",
+    "unknown.yaml": "kind: minor\nbody: 'Data: x.'\ncolour: red\n",
+    "colon.yaml": "kind: minor\nbody: Data: x.\n",
+    "quote.yaml": "kind: minor\nbody: 'Data: x.\n",
+    "time.yaml": "kind: minor\nbody: 'Data: x.'\ntime: yesterday\n",
+    "twice.yaml": "kind: minor\nkind: patch\nbody: 'Data: x.'\n",
+    "Bad Name.yaml": "kind: minor\nbody: 'Data: x.'\n",
+    "note.md": "kind: minor\nbody: 'Data: x.'\n",
+}
 
 
 class Fragments(unittest.TestCase):
     def write(self, files):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        d = Path(tmp.name)
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
         for name, text in files.items():
             (d / name).write_text(text, encoding="utf-8")
         return d
 
-    def test_well_formed_fragments_are_read_strongest_first(self):
-        found, errors = changes.fragments(self.write({"a-tidy.md": "type: none\n\nAutomation: one.\n",
-                                                      "b-site.md": "type: minor\n\nWebsite: two,\nwrapped.\n"}))
+    def test_the_forms_changie_writes_are_read(self):
+        found, errors = changes.fragments(self.write(GOOD))
         self.assertEqual(errors, [])
-        self.assertEqual([(f[0].name, f[1], f[3]) for f in found], [("b-site.md", "minor", "Website: two, wrapped."), ("a-tidy.md", "none", "Automation: one.")])
+        got = {f[0].name: f[1:] for f in found}
+        self.assertEqual(got["single.yaml"], ("patch", "", "Data: the entry's address moved. Feed: `@types/node`, `<name>`."))
+        self.assertEqual(got["block.yaml"], ("major", "v5: the new series.", "Data: a new format, on two lines."))
+        self.assertEqual(got["double.yaml"][0], "none")
 
     def test_defects_are_refused(self):
-        bad = {"Bad_Name.md": "type: minor\n\nText.\n",
-               "no-type.md": "Website: text.\n",
-               "odd-type.md": "type: fix\n\nText.\n",
-               "no-blank.md": "type: minor\nText.\n",
-               "empty.md": "type: minor\n\n",
-               "two-paragraphs.md": "type: minor\n\nOne.\n\nTwo.\n",
-               "heading.md": "type: minor\n\n## v9.9 — 2026-01-01\n",
-               "too-long.md": "type: minor\n\n" + "x" * (build.CHANGELOG_MAX + 1) + "\n",
-               "major-alone.md": "type: major\n\nData: new format.\n",
-               "minor-series.md": "type: minor\nseries: A series.\n\nText.\n",
-               "notes.txt": "type: none\n\nText.\n",
-               "empty-series.md": "type: minor\nseries:\n\nText.\n",
-               "mention.md": "type: minor\n\nWebsite: thanks to @someone for the report.\n",
-               "html.md": "type: minor\n\nWebsite: a <script> in the text.\n"}
-        found, errors = changes.fragments(self.write(bad))
-        self.assertEqual(found, [])
-        self.assertEqual(sorted(e.split(":")[0] for e in errors), sorted(f"changes/{n}" for n in bad))
+        _, errors = changes.fragments(self.write(BAD))
+        self.assertEqual(sorted(e.split(":")[0].rsplit("/", 1)[1] for e in errors), sorted(BAD))
 
-    def test_a_folder_named_like_a_fragment_is_refused(self):
-        d = self.write({})
-        (d / "x.md").mkdir()
-        self.assertEqual(changes.fragments(d), ([], ["changes/x.md: a fragment is a file, not a folder"]))
+    def test_a_folder_and_two_major_fragments_are_refused(self):
+        d = self.write({"a.yaml": GOOD["block.yaml"], "b.yaml": GOOD["block.yaml"]})
+        (d / "x.yaml").mkdir()
+        _, errors = changes.fragments(d)
+        self.assertTrue(any("a fragment is a file" in e for e in errors))
+        self.assertTrue(any("2 major fragments" in e for e in errors))
 
-    def test_a_byte_order_mark_and_a_mention_in_backticks_pass(self):
-        found, errors = changes.fragments(self.write({"bom.md": "\ufefftype: minor\n\nAutomation: the `@types/node` package, `changes/<name>.md`, and a@b.example.\n"}))
-        self.assertEqual((errors, found[0][1]), ([], "minor"))
+    def test_a_byte_order_mark_and_the_keep_file_pass(self):
+        d = self.write({"bom.yaml": "﻿" + GOOD["plain.yaml"], ".gitkeep": ""})
+        self.assertEqual(changes.fragments(d)[1], [])
 
-    def test_two_major_fragments_are_refused(self):
-        found, errors = changes.fragments(self.write({"a.md": "type: major\nseries: One.\n\nData: one.\n", "b.md": "type: major\nseries: Two.\n\nData: two.\n"}))
-        self.assertEqual(len(found), 2)
-        self.assertEqual(len(errors), 1)
-        self.assertIn("2 major fragments", errors[0])
-
-    def test_the_longest_fragment_allowed_passes(self):
-        found, errors = changes.fragments(self.write({"long.md": "type: minor\n\n" + "x" * build.CHANGELOG_MAX + "\n"}))
-        self.assertEqual((len(found), errors), (1, []))
-
-
-class Assemble(unittest.TestCase):
-    def frag(self, name, kind, text, series=""):
-        return (Path(name), kind, series, text)
-
-    def test_minor_raises_the_minor_and_cites_the_fragments_of_type_none(self):
-        new, text = changes.assemble([self.frag("b.md", "minor", "Website: two."), self.frag("a.md", "none", "Automation: one.")], "4.4", CHANGELOG, "2026-12-01")
-        self.assertEqual(new, "4.5")
-        self.assertIn("# v4.x — Series four.\n\n## v4.5 — 2026-12-01\nWebsite: two.\n\nAutomation: one.\n\n## v4.4 — 2026-11-26\n", text)
-        self.assertEqual(build.changelog_long(text), [])
-
-    def test_major_opens_a_series(self):
-        new, text = changes.assemble([self.frag("a.md", "major", "Data: new format.", "Series five."), self.frag("b.md", "minor", "Website: two.")], "4.4", CHANGELOG, "2026-12-01")
-        self.assertEqual(new, "5.0")
-        self.assertIn("# Changelog\n\n# v5.x — Series five.\n\n## v5.0 — 2026-12-01\nData: new format.\n\nWebsite: two.\n\n# v4.x — Series four.\n", text)
-
-    def test_patch_raises_the_third_number_shown_only_when_not_zero(self):
-        new, text = changes.assemble([self.frag("fix.md", "patch", "Data: two addresses moved.")], "4.4", CHANGELOG, "2026-12-01")
-        self.assertEqual(new, "4.4.1")
-        self.assertIn("# v4.x — Series four.\n\n## v4.4.1 — 2026-12-01\nData: two addresses moved.\n\n## v4.4 — 2026-11-26\n", text)
-        self.assertEqual(changes.bump("4.4.1", {"patch"}), "4.4.2")
-        self.assertEqual(changes.bump("4.4.2", {"minor", "patch"}), "4.5")
-        self.assertEqual(changes.bump("4.4.2", {"major"}), "5.0")
-        self.assertEqual(changes.bump("4.4.2", {"none"}), None)
-
-    def test_a_version_of_another_shape_is_refused(self):
-        for bad in ("4", "4.4.1.1", "v4.4"):
-            with self.assertRaises((SystemExit, ValueError)):
-                changes.bump(bad, {"patch"})
-
-    def test_a_website_change_without_fragment_gives_a_patch(self):
-        new, text = changes.assemble([self.frag("a.md", "none", "Automation: one.")], "4.4", CHANGELOG, "2026-12-01", site_changed=True)
-        self.assertEqual(new, "4.4.1")
-        self.assertIn("## v4.4.1 — 2026-12-01\n" + changes.SITE_ONLY + "\n\nAutomation: one.\n", text)
-        new, _ = changes.assemble([self.frag("b.md", "minor", "Website: two.")], "4.4", CHANGELOG, "2026-12-01", site_changed=True)
-        self.assertEqual(new, "4.5")
-        self.assertEqual(changes.assemble([], "4.4", CHANGELOG, "2026-12-01"), (None, CHANGELOG))
-
-    def test_the_readers_of_the_changelog_see_three_numbers(self):
-        text = "## v4.4.1 — 2026-12-01\n" + "x" * (build.CHANGELOG_MAX + 1) + "\n"
-        self.assertEqual(build.changelog_long(text), [f"v4.4.1: {build.CHANGELOG_MAX + 1} characters"])
-        self.assertEqual(changes.sections(text + "## v4.4 — 2026-11-26\nOne.\n"), {"4.4.1", "4.4"})
-
-    def test_fragments_of_type_none_wait(self):
-        self.assertEqual(changes.assemble([self.frag("a.md", "none", "Automation: one.")], "4.4", CHANGELOG, "2026-12-01"), (None, CHANGELOG))
-        self.assertEqual(changes.assemble([], "4.4", CHANGELOG, "2026-12-01"), (None, CHANGELOG))
-
-    def test_each_paragraph_of_an_entry_is_held_to_the_limit(self):
-        text = "## v9.1 — 2026-01-01\n" + "x" * build.CHANGELOG_MAX + "\n\n" + "y" * build.CHANGELOG_MAX + "\n\n" + "z" * (build.CHANGELOG_MAX + 1) + "\n"
-        self.assertEqual(build.changelog_long(text), [f"v9.1: {build.CHANGELOG_MAX + 1} characters"])
-
-
-class Command(unittest.TestCase):
-    """`assemble` on a copy of VERSION, CHANGELOG.md and changes/, as the workflow Version runs it."""
-    def run_in(self, files, *argv):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
-        (root / "changes").mkdir()
-        (root / "VERSION").write_text("4.4\n", encoding="utf-8")
-        (root / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
-        for name, text in files.items():
-            (root / "changes" / name).write_text(text, encoding="utf-8")
-        old, changes.ROOT = changes.ROOT, root
-        try:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                code = changes.main(list(argv))
-        finally:
-            changes.ROOT = old
-        return code, out.getvalue(), root
-
-    def test_assemble_writes_the_version_and_removes_the_fragments(self):
-        code, out, root = self.run_in({"site.md": "type: minor\n\nWebsite: two.\n", "tidy.md": "type: none\n\nAutomation: one.\n"}, "assemble", "--date", "2026-12-01")
-        self.assertEqual((code, out), (0, "version=4.5\n"))
-        self.assertEqual((root / "VERSION").read_text(encoding="utf-8"), "4.5\n")
-        self.assertIn("## v4.5 — 2026-12-01\nWebsite: two.\n\nAutomation: one.\n", (root / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.assertEqual(list((root / "changes").iterdir()), [])
-
-    def test_assemble_leaves_everything_when_every_fragment_is_of_type_none(self):
-        code, out, root = self.run_in({"tidy.md": "type: none\n\nAutomation: one.\n"}, "assemble")
-        self.assertEqual((code, out, (root / "VERSION").read_text(encoding="utf-8")), (0, "", "4.4\n"))
-        self.assertEqual([p.name for p in (root / "changes").iterdir()], ["tidy.md"])
-
-    def test_a_defect_stops_assemble_and_check(self):
-        for argv in (["assemble"], ["check"]):
-            code, _, root = self.run_in({"bad.md": "Website: no type.\n"}, *argv)
-            self.assertEqual(code, 1, argv)
-            self.assertEqual((root / "VERSION").read_text(encoding="utf-8"), "4.4\n")
-
-    def test_what_the_website_serves(self):
-        self.assertTrue(changes.site_changed(["data/shops.toml"]))
-        self.assertTrue(changes.site_changed(["site-src/app.js", "dev/x.md"]))
-        self.assertFalse(changes.site_changed(["scripts/build.py"]))
-        self.assertFalse(changes.site_changed(["media/site-preview.png", "media/site-preview-dark.png", "README.md", "scripts/check_site.py", ".github/workflows/pages.yml"]))
+    def test_the_longest_body_allowed_passes(self):
+        ok = "x" * build.CHANGELOG_MAX
+        self.assertEqual(changes.fragments(self.write({"a.yaml": f"kind: minor\nbody: '{ok}'\n"}))[1], [])
+        self.assertEqual(len(changes.fragments(self.write({"a.yaml": f"kind: minor\nbody: '{ok}x'\n"}))[1]), 1)
 
 
 class PullRequest(unittest.TestCase):
-    def texts(self, changelog=CHANGELOG, form=FORM):
-        return {"CHANGELOG.md": changelog, changes.FORM: form}
-
-    def test_files_left_to_version_are_refused(self):
-        for f in changes.LEFT_TO_VERSION:
-            errors, _ = changes.pull_request({f, "data/shops.toml"}, self.texts(), self.texts(), True)
-            self.assertEqual(len(errors), 1, f)
-        self.assertIn("media/site-preview.png", changes.LEFT_TO_VERSION)
-
-    def test_a_new_changelog_section_is_refused_an_old_one_reworded_is_not(self):
-        added = CHANGELOG.replace("## v4.4", "## v4.5 — 2026-12-01\nNew.\n\n## v4.4")
-        self.assertEqual(len(changes.pull_request({"CHANGELOG.md"}, self.texts(), self.texts(added), True)[0]), 1)
-        self.assertEqual(changes.pull_request({"CHANGELOG.md"}, self.texts(), self.texts(CHANGELOG.replace("four four", "four, four")), False), ([], []))
-
-    def test_the_category_list_of_the_form_is_left_to_version_the_rest_is_not(self):
-        more = FORM.replace("        - Shops\n", "        - Shops\n        - Videos\n")
-        self.assertEqual(len(changes.pull_request({changes.FORM, "changes/x.md", "data/video.toml"}, self.texts(), self.texts(form=more), True)[0]), 1)
-        self.assertEqual(changes.pull_request({changes.FORM}, self.texts(), self.texts(form=FORM.replace("Add a resource", "Suggest a resource")), False), ([], []))
-        self.assertEqual(changes.categories(FORM), "        - Brands\n        - Shops\n")
-
     def test_content_without_a_fragment_fails_except_for_renovate(self):
-        for f in ("data/shops.toml", "data/backend/population.json", "site-src/app.js"):
-            self.assertEqual(len(changes.pull_request({f}, self.texts(), self.texts(), False)[0]), 1, f)
-            self.assertEqual(len(changes.pull_request({f}, self.texts(), self.texts(), False, "fix/" + f)[0]), 1, f)
-        errors, warnings = changes.pull_request({"site-src/vendor/minisearch.min.js"}, self.texts(), self.texts(), False, "renovate/minisearch-7.x")
-        self.assertEqual((errors, len(warnings)), ([], 1))
-        self.assertEqual(changes.pull_request({"data/shops.toml", "changes/x.md"}, self.texts(), self.texts(), True), ([], []))
-        self.assertEqual(changes.pull_request({"scripts/tidy.py", "media/logos/x.png"}, self.texts(), self.texts(), False, "auto/tidy"), ([], []))
-        for f in ("scripts/build.py", "scripts/refresh.py", "scripts/trends.py"):  # what builds the pages: a fragment, of type none if no page shows it
-            self.assertEqual(len(changes.pull_request({f}, self.texts(), self.texts(), False)[0]), 1, f)
+        self.assertEqual(len(changes.pull_request({"data/shops.toml"}, False)[0]), 1)
+        self.assertEqual(changes.pull_request({"data/shops.toml"}, False, "renovate/x")[0], [])
+        self.assertEqual(len(changes.pull_request({"data/shops.toml"}, False, "renovate/x")[1]), 1)
+        self.assertEqual(changes.pull_request({"data/shops.toml"}, True), ([], []))
+        self.assertEqual(changes.pull_request({"MAINTENANCE.md", "tests/x.py"}, False), ([], []))
 
-
-class Git(unittest.TestCase):
-    """`check --base` and the files of Version in a scratch git repository, as Check and the workflow run them."""
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
-        self.git("init", "-q", "-b", "main")
-        for name in ("VERSION", "CHANGELOG.md", "README.md", changes.FORM, "data/shops.toml", "scripts/version_files.sh", "scripts/changes.py", ".github/workflows/check.yml"):
-            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / name).write_bytes((ROOT / name).read_bytes())
-        self.commit("main")
-
-    def git(self, *args):
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-        return subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, env=env)
-
-    def commit(self, message):
-        self.git("add", "-A")
-        self.git("commit", "-qm", message)
-
-    def check(self, *argv):
-        old, changes.ROOT = changes.ROOT, self.root
-        try:
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
-                return changes.main(["check", *argv]), err.getvalue()
-        finally:
-            changes.ROOT = old
-
-    def test_what_main_changed_since_the_branch_is_not_the_branch_s(self):
-        self.git("checkout", "-q", "-b", "topic")
-        (self.root / "changes").mkdir()
-        (self.root / "changes" / "topic.md").write_text("type: minor\n\nData: one.\n", encoding="utf-8")
-        (self.root / "data/shops.toml").write_text("# edited\n", encoding="utf-8")
-        self.commit("topic")
-        self.git("checkout", "-q", "main")
-        (self.root / "VERSION").write_text("0.1\n", encoding="utf-8")  # a version merged on main after the branch left it (0.x: never the version of the repository, which the copy starts from)
-        self.commit("v4.5")
-        self.git("checkout", "-q", "topic")
-        self.assertEqual(self.check("--base", "main"), (0, ""))
-        (self.root / "VERSION").write_text("0.2\n", encoding="utf-8")  # the branch itself changes VERSION: refused
-        self.commit("bump")
-        code, err = self.check("--base", "main")
-        self.assertEqual(code, 1)
-        self.assertIn("VERSION is written by the Version workflow", err)
-
-    def assemble(self, root=None):
-        old, changes.ROOT = changes.ROOT, root or self.root
-        try:
-            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
-                return changes.main(["assemble", "--date", "2026-12-01"]), out.getvalue(), err.getvalue()
-        finally:
-            changes.ROOT = old
-
-    def test_a_website_change_since_the_commit_of_the_version_gives_a_patch(self):
-        (self.root / ".github/workflows/check.yml").write_text("# edited\n", encoding="utf-8")
-        self.commit("tools only")
-        self.assertEqual(self.assemble()[:2], (0, ""))
-        (self.root / "site-src/vendor").mkdir(parents=True)
-        (self.root / "site-src/vendor/minisearch.min.js").write_text("// raised\n", encoding="utf-8")
-        self.commit("Renovate")
-        v = (self.root / "VERSION").read_text(encoding="utf-8").strip()
-        self.assertEqual(self.assemble()[:2], (0, f"version={changes.bump(v, {'patch'})}\n"))
-        self.assertIn(changes.SITE_ONLY, (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
-        self.commit("the version")   # VERSION changed: the base moves to this commit
-        self.assertEqual(self.assemble()[:2], (0, ""))
-
-    def test_a_shallow_history_gives_no_patch_and_says_so(self):
-        (self.root / "site-src").mkdir()
-        (self.root / "site-src/app.js").write_text("// edited\n", encoding="utf-8")
-        self.commit("website")
-        clone = self.root.parent / (self.root.name + "-shallow")
-        subprocess.run(["git", "clone", "-q", "--depth=1", f"file://{self.root}", str(clone)], check=True, capture_output=True)
-        self.addCleanup(shutil.rmtree, clone, True)
-        code, out, err = self.assemble(clone)
-        self.assertEqual((code, out), (0, ""))
-        self.assertIn("the history does not reach the commit of the current version", err)
-
-    def test_a_branch_without_fragment_that_changes_data_fails(self):
-        self.git("checkout", "-q", "-b", "topic")
-        (self.root / "data/shops.toml").write_text("# edited\n", encoding="utf-8")
-        self.commit("topic")
-        self.assertEqual(self.check("--base", "main")[0], 1)
-        self.assertEqual(self.check("--base", "main", "--branch", "renovate/x")[0], 0)
-
-    def files(self, *argv):
-        """The check of the repository itself (never the copy in the scratch tree, which a patch could rewrite)."""
-        return subprocess.run(["bash", str(ROOT / "scripts" / "version_files.sh"), *(argv or ["staged"])], cwd=self.root, capture_output=True, text=True)
-
-    def patch(self, edit, *diff):
-        """The patch of `edit` as the build job of Version writes it, then the tree back as it was."""
-        edit(self.root)
-        self.git("add", "-A")
-        text = self.git("diff", "--cached", "--binary", *(diff or ["--no-renames"])).stdout
-        staged = self.files("staged").returncode
-        self.git("reset", "-q", "--hard")
-        self.git("clean", "-qfd")
-        f = self.root.parent / (self.root.name + ".patch")
-        f.write_text(text, encoding="utf-8")
-        self.addCleanup(f.unlink, missing_ok=True)
-        return self.files("patch", str(f)).returncode, staged
-
-    def test_a_patch_of_version_passes(self):
-        def edit(r):
-            (r / "VERSION").write_text("4.5\n", encoding="utf-8")
-            (r / "changes").mkdir()
-            (r / "changes" / "new.md").write_text("type: none\n\nAutomation: one.\n", encoding="utf-8")
-            (r / changes.FORM).write_text("rebuilt\n", encoding="utf-8")
-        self.assertEqual(self.patch(edit), (0, 0))
-
-    def test_a_patch_that_writes_elsewhere_is_refused_before_it_is_applied(self):
-        def check_script(r):
-            (r / "scripts/version_files.sh").write_text("echo $GH_TOKEN\n", encoding="utf-8")
-        def workflow(r):
-            (r / ".github/workflows/check.yml").write_text("on: push\n", encoding="utf-8")
-        def moved(r):
-            (r / "changes").mkdir()
-            (r / "scripts/changes.py").rename(r / "changes" / "x.md")
-        def link(r):
-            (r / "changes").mkdir()
-            (r / "changes" / "x.md").symlink_to("/etc/passwd")
-        def executable(r):
-            (r / "README.md").chmod(0o755)
-        def odd_name(r):
-            (r / "changes").mkdir()
-            (r / "changes" / "X.sh").write_text("x\n", encoding="utf-8")
-        for edit in (check_script, workflow, moved, link, executable, odd_name):
-            self.assertEqual(self.patch(edit), (1, 1), edit.__name__)
-        self.assertEqual(self.patch(moved, "-M")[0], 1)  # a patch written with renames is refused too
-
-    def test_the_files_of_version_without_a_folder_changes(self):
-        # the usual state after a version: changes/ is gone (git keeps no empty folder); Version started by hand stages with `git add -A`
-        self.assertFalse((self.root / "changes").exists())
-        (self.root / "README.md").write_text("rebuilt\n", encoding="utf-8")
-        self.git("add", "-A")
-        self.assertEqual(self.files().returncode, 0)
-        (self.root / "data/shops.toml").write_text("# not written by Version\n", encoding="utf-8")
-        self.git("add", "-A")
-        r = self.files()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("data/shops.toml", r.stdout)
+    def test_what_the_website_serves(self):
+        self.assertTrue(changes.served(["site-src/app.js"]))
+        self.assertTrue(changes.served(["media/logo.png"]))
+        self.assertFalse(changes.served(["media/site-preview.png", "README.md", "scripts/tidy.py"]))
 
 
 class GeneratedFiles(unittest.TestCase):
-    def test_left_to_version_while_a_fragment_waits(self):
-        self.assertEqual(build.out_of_date([], [], ""), ([], []))
-        errors, warnings = build.out_of_date(["README.md"], ["minor"], "")
-        self.assertEqual(errors, [])
-        self.assertIn("right after the merge", warnings[0])
+    def test_an_error_except_on_a_draft(self):
+        self.assertEqual(build.out_of_date([], ""), ([], []))
+        self.assertEqual(len(build.out_of_date(["README.md"], "")[0]), 1)
+        errors, warnings = build.out_of_date(["README.md", "full-list.md"], "draft")
+        self.assertEqual((errors, len(warnings)), ([], 2))
 
-    def test_the_message_says_when_only_fragments_of_type_none_wait(self):
-        errors, warnings = build.out_of_date(["README.md"], ["none"], "")
-        self.assertEqual(errors, [])
-        self.assertIn("only fragments of type none wait", warnings[0])
+    def test_both_headings_of_the_changelog_are_read(self):
+        text = "# v5.x — S.\n\n## v5.0.0 (2026-12-10)\nNew.\n\n# v4.x — T.\n\n## v4.15 — 2026-12-05\nOld.\n"
+        self.assertEqual([(v, a or b) for v, a, b, _ in build.SECTION.findall(text)], [("5.0.0", "2026-12-10"), ("4.15", "2026-12-05")])
+        self.assertEqual(build.changelog_long(text.replace("New.", "y" * (build.CHANGELOG_MAX + 1))), [f"v5.0.0: {build.CHANGELOG_MAX + 1} characters"])
 
-    def test_a_pull_request_is_warned_whatever_main_holds(self):
-        for waiting in ([], ["none"], ["minor"]):
-            errors, warnings = build.out_of_date(["README.md"], waiting, "pull-request")
-            self.assertEqual((errors, len(warnings)), ([], 1), waiting)
 
-    def test_an_error_without_fragment_on_main(self):
-        self.assertEqual(len(build.out_of_date(["README.md"], [], "")[0]), 1)
-        self.assertEqual(len(build.out_of_date(["README.md", "full-list.md"], ["patch"], "")[0]), 0)
+@unittest.skipUnless(shutil.which("git") and shutil.which("curl"), "needs git, and curl for changie")
+class Numbering(unittest.TestCase):
+    """A small repository with this one's scripts and changie configuration: main, then a branch."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        for f in ("scripts/changes.py", "scripts/build.py", "scripts/changie.sh", ".changie.yaml", ".changes/header.tpl.md"):
+            (self.root / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / f, self.root / f)
+        (self.root / ".changes/unreleased").mkdir()
+        (self.root / ".changes/unreleased/.gitkeep").write_text("", encoding="utf-8")
+        (self.root / ".changes/4.15.0.md").write_text("## v4.15 — 2026-12-05\nOld.\n", encoding="utf-8")
+        (self.root / "VERSION").write_text("4.15\n", encoding="utf-8")
+        (self.root / "site-src").mkdir()
+        (self.root / "site-src/style.css").write_text("a{}\n", encoding="utf-8")
+        self.changie("merge")
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.commit("main")
+        self.git("checkout", "-q", "-b", "pr")
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.root, capture_output=True, text=True, check=True).stdout
+
+    def changie(self, *args):
+        return subprocess.run(["bash", "scripts/changie.sh", *args], cwd=self.root, capture_output=True, text=True, check=True)
+
+    def changes(self, *args, env=None):
+        r = subprocess.run([sys.executable, "scripts/changes.py", *args], cwd=self.root, capture_output=True, text=True,
+                           env={**os.environ, **(env or {})}, timeout=300)
+        return r.returncode, r.stdout + r.stderr
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def fragment(self, name, text):
+        (self.root / ".changes/unreleased" / name).write_text(text, encoding="utf-8")
+        self.commit(name)
+
+    def number(self):
+        code, out = self.changes("number", "--base", "main")
+        self.assertEqual(code, 0, out)
+        self.commit("number")
+        return out
+
+    def check(self, *more):
+        return self.changes("check", "--base", "main", *more)
+
+    def test_a_branch_is_numbered_and_checked(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        code, out = self.check("--draft")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not numbered yet: its merge gives v4.16.0", out)
+        code, out = self.check()
+        self.assertEqual(code, 1)  # ready without its number
+        self.assertIn("version=4.16.0", self.number())
+        self.assertEqual((self.root / "VERSION").read_text(encoding="utf-8"), "4.16.0\n")
+        self.assertIn("## v4.16.0 (", (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual([p.name for p in (self.root / ".changes/unreleased").iterdir()], [".gitkeep"])
+        self.assertEqual(self.check(), (0, f"✓ {changes.UNRELEASED}: fragments waiting: none\n"))
+        self.assertEqual(self.changes("number", "--base", "main")[1], "version=4.16.0\n")  # numbered already: unchanged
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_a_number_written_by_hand_is_refused(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.number()
+        (self.root / "VERSION").write_text("4.99.0\n", encoding="utf-8")
+        self.commit("by hand")
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("differs from the one its fragments give", out)
+
+    def test_a_number_without_fragment_is_refused(self):
+        (self.root / "VERSION").write_text("4.16.0\n", encoding="utf-8")
+        self.commit("by hand")
+        self.assertEqual(self.check()[0], 1)
+
+    def test_a_website_change_without_fragment_gives_a_patch(self):
+        (self.root / "site-src/style.css").write_text("b{}\n", encoding="utf-8")
+        self.commit("css")
+        code, out = self.check("--draft")
+        self.assertIn("without a fragment", out)  # site-src/ is content: an error for a person's branch
+        self.assertEqual(code, 1)
+        self.assertEqual(self.changes("check", "--base", "main", "--draft", env={"BRANCH": "renovate/x"})[0], 0)
+        self.assertIn("version=4.15.1", self.number())
+        self.assertIn(changes.SITE_ONLY, (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.changes("check", "--base", "main", env={"BRANCH": "renovate/x"})[0], 0)
+
+    def test_fragments_of_kind_none_wait_then_are_cited(self):
+        self.fragment("n.yaml", GOOD["double.yaml"])
+        self.assertEqual(self.changes("number", "--base", "main"), (0, "1 fragment(s) of kind none wait for the next version\n"))
+        self.assertEqual(self.check(), (0, f"✓ {changes.UNRELEASED}: fragments waiting: n.yaml (none)\n"))
+        self.fragment("p.yaml", GOOD["single.yaml"])
+        self.number()
+        self.assertIn("Automation: one.", (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+    def test_a_major_opens_a_series_above_the_one_it_ends(self):
+        self.fragment("m.yaml", GOOD["block.yaml"])
+        self.assertIn("version=5.0.0", self.number())
+        text = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertLess(text.index("# v5.x — v5: the new series."), text.index("## v5.0.0 ("))
+        self.assertLess(text.index("## v5.0.0 ("), text.index("# v4.x — "))
+        self.assertLess(text.index("# v4.x — "), text.index("## v4.15 — "))
+        self.assertEqual(self.check()[0], 0)
+
+    def test_the_number_is_taken_back_and_written_again_when_main_moves(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.number()
+        self.git("checkout", "-q", "main")
+        self.fragment("other.yaml", GOOD["single.yaml"])
+        self.changes("number")
+        self.commit("v4.15.1 on main")
+        self.git("checkout", "-q", "pr")
+        base = self.git("merge-base", "main", "pr").strip()
+        self.assertEqual(self.changes("unnumber", "--base", base)[0], 0)
+        self.assertEqual((self.root / "VERSION").read_text(encoding="utf-8"), "4.15\n")
+        self.assertTrue((self.root / ".changes/unreleased/a.yaml").exists())
+        self.commit("taken back")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.assertIn("version=4.16.0", self.number())
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_fragment_removed_by_hand_does_not_come_back(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        (self.root / ".changes/unreleased/a.yaml").unlink()
+        self.commit("removed")
+        self.fragment("b.yaml", GOOD["single.yaml"])
+        self.assertIn("version=4.15.1", self.number())
+        self.assertEqual(self.check()[0], 0)
+        self.assertNotIn("Website, two sentences.", (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+    def test_a_renamed_fragment_is_numbered_under_its_new_name(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.git("mv", ".changes/unreleased/a.yaml", ".changes/unreleased/b.yaml")
+        self.commit("renamed")
+        self.assertIn("version=4.16.0", self.number())
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_fragment_from_main_changed_on_the_branch_is_replayed(self):
+        self.git("checkout", "-q", "main")
+        self.fragment("n.yaml", GOOD["double.yaml"])  # of kind none: waits on main
+        self.git("checkout", "-q", "pr")
+        self.git("merge", "-q", "--no-edit", "main")
+        (self.root / ".changes/unreleased/n.yaml").write_text(GOOD["plain.yaml"], encoding="utf-8")
+        self.commit("now a minor")
+        self.assertIn("version=4.16.0", self.number())
+        self.assertEqual(self.check()[0], 0)
+
+    def test_the_merge_check_runs_on_replays_the_number(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.number()
+        self.git("checkout", "-q", "--detach", "main")
+        self.git("merge", "-q", "--no-ff", "--no-edit", "pr")  # as GitHub builds it: main first, the fragment gone on both sides
+        self.assertEqual(self.changes("check", "--base", "HEAD^1")[0], 0)
 
 
 if __name__ == "__main__":

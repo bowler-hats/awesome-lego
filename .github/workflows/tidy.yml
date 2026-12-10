@@ -51,4 +51,4 @@ jobs:
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" auto/tidy
           printf '%s\n\n%s\n' "Mechanical fixes found by scripts/tidy.py: nothing that needs judgement. No version number." "$(cat tidy.md)" > body.md
           n=$(gh pr list --head auto/tidy --state open --json number -q '.[0].number')
-          if [ -n "$n" ]; then gh pr edit "$n" --body-file body.md; else gh pr create --head auto/tidy --base main --title "Tidy" --label automatic --body-file body.md; fi
+          if [ -n "$n" ]; then gh pr edit "$n" --body-file body.md; else gh pr create --draft --head auto/tidy --base main --title "Tidy" --label automatic --body-file body.md; fi

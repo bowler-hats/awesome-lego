@@ -2,15 +2,15 @@
 
 *Maintainer's working notes, in French: brief of the batch that reviews the form of the directory and the Observatory, with the small-screen rule of the about pages.*
 
-Lignes : AL-86, AL-46 et AL-97 de `dev/registre.md`, lancées par Romain le 30/11 à 15 h 45 (« Lance AL86 et les "à l'occasion" »). Mineur (vX.Y) pour chaque page qui change de forme (fragment de type `minor`). Relecture : ciblée Sonnet, avec captures, par demande.
+Lignes : AL-86, AL-46 et AL-97 de `dev/registre.md`, lancées par le mainteneur le 30/11 à 15 h 45 (« Lance AL86 et les "à l'occasion" »). Mineur (vX.Y) pour chaque page qui change de forme (fragment de type `minor`). Relecture : ciblée Sonnet, avec captures, par demande.
 
-## Méthode (décisions de Romain du 28/11, `dev/lots/a-propos.md`)
+## Méthode (décisions du mainteneur du 28/11, `dev/lots/a-propos.md`)
 
 - **Une demande par page**, l'annuaire d'abord, l'Observatoire ensuite : les deux touchent `site-src/style.css` et `site-src/app.js`, et une branche part de `main`, jamais d'une branche non fusionnée.
-- **Des variantes quand il y a un choix à faire**, un commit chacune avec sa ligne `Preview-compare:` (`CLAUDE.md`) ; Romain choisit sur l'aperçu, la variante écartée est retirée avant la fusion.
+- **Des variantes quand il y a un choix à faire**, un commit chacune avec sa ligne `Preview-compare:` (`CLAUDE.md`) ; le mainteneur choisit sur l'aperçu, la variante écartée est retirée avant la fusion.
 - **Petit écran conçu à part** : chaque bloc a sa forme sur téléphone (une autre forme si besoin, pas une version plus petite), comparée à la version publiée de 320 à 390 px, élément par élément ; aucune régression sur téléphone pour un gain sur grand écran. Le téléphone de l'annuaire est déjà bien conçu (« Par où commencer » compacté, carte repliée) : le garder.
 - **Mode sombre** : le texte reste sur le fond ; ce qui se lit d'un coup d'œil ou se manipule (tableau, plaque, encarts) reprend un fond de carte, pour se détacher comme aujourd'hui.
-- **Ce qui « fait généré »** (critique de Romain sur l'ancienne page À propos, 28/11) se retire : marques de gabarit répétées partout.
+- **Ce qui « fait généré »** (critique du mainteneur sur l'ancienne page À propos, 28/11) se retire : marques de gabarit répétées partout.
 - **Vitesse** : un changement qui touche le premier écran suit la règle de vitesse (`MAINTENANCE.md`, Speed, décision du 30/11).
 
 ## Audit du 28/11 (rapport rendu dans la conversation, sans modification ; à revérifier sur la v4.13.2 avant de proposer, le premier écran a changé depuis, #68)
@@ -43,7 +43,7 @@ Observatoire (la page qui fait le moins « générée », grâce à de vrais gra
 
 AL-46, pour l'annuaire : libellés des tuiles à **2.5 px** du bord droit à 320 px (« RESOURCES », « CATÉGORIES », « RESSOURCES », 7 px à gauche) : se reproduit ; `:has()` toujours seul responsable de la colonne du bandeau d'une marque sans logo (`.banner:not(:has(.logo))`) ; lien de catégorie en fin de ligne de « Par où commencer » toujours gris sans soulignement ; bouton de langue de la page À propos : `href` réel (`../fr/about/`), le `#` vide est à rejouer au clic.
 
-## Critères d'acceptation (écrits le 30/11 à 16 h 00, avant le travail ; tirés de la demande de Romain du 30/11 à 15 h 45, de ses décisions du 28/11 sur la page À propos et de la règle de vitesse du 30/11)
+## Critères d'acceptation (écrits le 30/11 à 16 h 00, avant le travail ; tirés de la demande du mainteneur du 30/11 à 15 h 45, de ses décisions du 28/11 sur la page À propos et de la règle de vitesse du 30/11)
 
 Demande de l'annuaire :
 - **A1** Les trois marques de gabarit du point 1 sont retirées de l'annuaire (titres de section sans barre, libellés en casse de phrase dans la police du texte, ligne de date sans point médian), comme sur la page À propos ; preuve : captures avant et après, et recherche dans `site-src/style.css` des règles retirées.

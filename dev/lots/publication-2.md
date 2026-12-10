@@ -1,31 +1,31 @@
 # Lot publication 2 — ce qui est en ligne est ce qui se télécharge
 
-**Décision de Romain (27/11, 23 h 03)** : modèle C, avec une numérotation à trois niveaux (le troisième chiffre seulement s'il n'est pas nul), pour l'annuaire et pour toutes les skills. Un lot est une demande ; la demande `vX.Y` disparaît. Mise en œuvre : demande « publish-c ».
+**Décision du mainteneur (27/11, 23 h 03)** : modèle C, avec une numérotation à trois niveaux (le troisième chiffre seulement s'il n'est pas nul), pour l'annuaire et pour toutes les skills. Un lot est une demande ; la demande `vX.Y` disparaît. Mise en œuvre : demande « publish-c ».
 
 **Clos (28/11, fait v4.10)** : #57 (modèle C), #58 (aperçus pris par date), #59 (passages mis en file sur `main`) ; essai réel : #60 fusionnée à 00 h 31, v4.10 écrite sur `main` par Version avec l'application de Data fixes, étiquetée et publiée à 00 h 32, sans passage annulé. Report des skills dans `harnais` : AL-83.
 
 *Maintainer's working notes, in French: brief of the publication model, to be decided by the maintainer before any code.*
 
-Ligne : AL-80, close dans `dev/registre-clos.md`. Ouvert le 27/11/2026 (échange vocal de Romain, 20 h 15 à 20 h 49). Romain : « je veux que ce soit vraiment la dernière fois que l'on modifie cette architecture de publication ». Méthode convenue : exigences d'abord, sans solution ; comparaison de modèles éprouvés sur les mêmes exigences ; relecture en contradicteur, en contexte neuf ; une décision de Romain, une seule fois, avec la liste des défauts restants et leur parade. Aucun code avant cette décision.
+Ligne : AL-80, close dans `dev/registre-clos.md`. Ouvert le 27/11/2026 (échange vocal du mainteneur, 20 h 15 à 20 h 49). Le mainteneur : « je veux que ce soit vraiment la dernière fois que l'on modifie cette architecture de publication ». Méthode convenue : exigences d'abord, sans solution ; comparaison de modèles éprouvés sur les mêmes exigences ; relecture en contradicteur, en contexte neuf ; une décision du mainteneur, une seule fois, avec la liste des défauts restants et leur parade. Aucun code avant cette décision.
 
 ## 1. Exigences (sans solution)
 
 | N° | Exigence | D'où elle vient |
 |---|---|---|
-| E1 | Ce qui est en ligne est exactement ce qu'obtient un visiteur qui télécharge le projet : clone de la branche par défaut, bouton « Download ZIP », dernière version des Releases | Romain, 27/11 (vocal) : « ce qui est en production soit ce qui est téléchargeable par quelqu'un qui passe par là » |
-| E2 | Un aperçu de ce qui va partir en ligne, tout ensemble, avant chaque publication | Romain, 27/11 (vocal) |
+| E1 | Ce qui est en ligne est exactement ce qu'obtient un visiteur qui télécharge le projet : clone de la branche par défaut, bouton « Download ZIP », dernière version des Releases | Le mainteneur, 27/11 (vocal) : « ce qui est en production soit ce qui est téléchargeable par quelqu'un qui passe par là » |
+| E2 | Un aperçu de ce qui va partir en ligne, tout ensemble, avant chaque publication | Le mainteneur, 27/11 (vocal) |
 | E3 | Pas de conflit entre demandes ouvertes en même temps | mesure du 26/11 (`dev/contexte.md`, « Conflits ») ; raison des fragments (#34) |
-| E4 | Durée : une demande ordinaire pas plus lente qu'aujourd'hui (≈ 2 min 30) ; une publication et une urgence en quelques minutes | Romain, 27/11 (vocal) |
-| E5 | Réplicable : tout ce qui fait tourner la publication vit dans le dépôt (workflows, configuration, réglages décrits ou posés par script) | Romain, 27/11 (vocal) |
-| E6 | Aucune règle à retenir de tête : le mauvais bouton est impossible, ou sans effet, ou rattrapé seul | Romain, 27/11 (vocal) ; trois refontes nées de défauts trouvés en route |
+| E4 | Durée : une demande ordinaire pas plus lente qu'aujourd'hui (≈ 2 min 30) ; une publication et une urgence en quelques minutes | Le mainteneur, 27/11 (vocal) |
+| E5 | Réplicable : tout ce qui fait tourner la publication vit dans le dépôt (workflows, configuration, réglages décrits ou posés par script) | Le mainteneur, 27/11 (vocal) |
+| E6 | Aucune règle à retenir de tête : le mauvais bouton est impossible, ou sans effet, ou rattrapé seul | Le mainteneur, 27/11 (vocal) ; trois refontes nées de défauts trouvés en route |
 | E7 | Le numéro affiché par le site est celui du contenu affiché | constat du 27/11 : brique et page 404 en ligne sous « v4.8 » |
 | E8 | L'activité relevée chaque jour (statuts, dernières nouvelles, dates passées) continue d'arriver en ligne chaque jour, sans version | décision du 23/11 (revue quotidienne), `MAINTENANCE.md` |
 
 Contraintes du dépôt, vérifiées le 27/11 :
 - un seul mainteneur, compte personnel gratuit ; fusion par écrasement seule (`allow_squash_merge` seul permis) ; file de fusion indisponible pour un compte personnel (`dev/contexte.md`) ;
 - ruleset `main` (lu par l'API le 27/11) : pas de suppression ni de poussée forcée, historique linéaire, demande obligatoire (0 approbation), contrôle `check` requis ; contournement : rôle administrateur, toujours ;
-- réglé par Romain, à ne rouvrir qu'avec une raison nouvelle : « pas de branche `dev` » (25/11) ; « pas de relecture obligatoire ni de ruleset plus strict » (`CLAUDE.md`) ;
-- ce qui écrit aujourd'hui vers `main` : les demandes de Romain et de Claude, Renovate, Data fixes (`auto/data-fixes`), Tidy (`auto/tidy`), Version (`auto/version`), la revue mensuelle ; les notes `dev/` par poussée directe (contournement administrateur) ;
+- réglé par le mainteneur, à ne rouvrir qu'avec une raison nouvelle : « pas de branche `dev` » (25/11) ; « pas de relecture obligatoire ni de ruleset plus strict » (`CLAUDE.md`) ;
+- ce qui écrit aujourd'hui vers `main` : les demandes du mainteneur et de Claude, Renovate, Data fixes (`auto/data-fixes`), Tidy (`auto/tidy`), Version (`auto/version`), la revue mensuelle ; les notes `dev/` par poussée directe (contournement administrateur) ;
 - ce qui publie le site, toujours depuis la branche par défaut : chaque poussée sur `main`, le passage quotidien de 04:17 UTC, chaque aperçu (Preview relance Pages en mode « aperçus », qui reconstruit aussi le site), le lancement à la main ;
 - durées médianes des 10 derniers passages réussis (API, 27/11) : Render 141 s, Check 44 s, Version 50 s, Pages 30 s, Preview 22 s, Release 12 s ;
 - la demande de version n'a pas d'aperçu : Preview saute ses jobs pour une demande ouverte par un robot (vu sur #54).
@@ -83,7 +83,7 @@ Conséquence qui structure tout : sur GitHub, **la branche par défaut sert à l
 
 ## 4. Recommandation, défauts restants et parades
 
-**Modèle C.** Il tient E1, E2 et E7 sans seconde branche, sans redirection et sans règle à retenir ; il retire un clic et une tâche récurrente à Romain (« Accept vX.Y ») ; il coûte le moins. Ce qu'il abandonne : le lot, c'est-à-dire retenir plusieurs fusions pour les regarder et les publier ensemble ; chaque fusion reste vue en aperçu dans l'état exact où elle partira. Si Romain veut ce lot, la voie est A, avec les corrections listées en section 5.
+**Modèle C.** Il tient E1, E2 et E7 sans seconde branche, sans redirection et sans règle à retenir ; il retire un clic et une tâche récurrente au mainteneur (« Accept vX.Y ») ; il coûte le moins. Ce qu'il abandonne : le lot, c'est-à-dire retenir plusieurs fusions pour les regarder et les publier ensemble ; chaque fusion reste vue en aperçu dans l'état exact où elle partira. Si le mainteneur veut ce lot, la voie est A, avec les corrections listées en section 5.
 
 | N° | Défaut restant de C | Parade |
 |---|---|---|
@@ -102,7 +102,7 @@ Relecture en contexte neuf (sous-agent Opus, 27/11, 21 h 05), chargée de casser
 
 | Constat | Gravité | Suite |
 |---|---|---|
-| A publierait une `vX.Y` périmée si Romain la fusionne pendant qu'une autre fusion relance Version (fusions à quelques minutes l'une de l'autre le 27/11) ; seul garde-fou : une règle à retenir | bloquant pour A | parade si A : Publish compare le commit fusionné à la tête de la demande ; sans objet en C |
+| A publierait une `vX.Y` périmée si le mainteneur la fusionne pendant qu'une autre fusion relance Version (fusions à quelques minutes l'une de l'autre le 27/11) ; seul garde-fou : une règle à retenir | bloquant pour A | parade si A : Publish compare le commit fusionné à la tête de la demande ; sans objet en C |
 | En A, seules les versions numérotées atteignent `main` : Renovate, Data fixes, Tidy, correctifs de workflows et de sécurité dorment sur `next`, alors que les passages planifiés lisent `main` | bloquant pour A | parade si A : une demande de publication dès que `next` diffère de `main` ; sans objet en C |
 | La branche par défaut servirait à chaque session des consignes (`CLAUDE.md`, notes) plus anciennes que `next` | à corriger pour A | sans objet en C |
 | Réflexe des deux branches : « Compare & pull request » de `next` vers `main`, écrasement, suppression de `next` (suppression des branches fusionnées active) | à corriger pour A | sans objet en C |

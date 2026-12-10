@@ -3,7 +3,7 @@
 version = 1
 
 [[annotations]]
-path = ["data/**", "README.md", "full-list.md", "CHANGELOG.md", "changes/**", "contributing.md", "MAINTENANCE.md", "CLAUDE.md", "dev/*.md", "dev/lots/**", "SECURITY.md", "VERSION", "site-src/strings.json", "site-src/about.json", "media/**", ".github/ISSUE_TEMPLATE/**", ".github/PULL_REQUEST_TEMPLATE.md", ".github/CODEOWNERS"]
+path = ["data/**", "README.md", "full-list.md", "CHANGELOG.md", ".changes/**", ".changie.yaml", "contributing.md", "MAINTENANCE.md", "CLAUDE.md", "dev/*.md", "dev/lots/**", "SECURITY.md", "VERSION", "site-src/strings.json", "site-src/about.json", "media/**", ".github/ISSUE_TEMPLATE/**", ".github/PULL_REQUEST_TEMPLATE.md", ".github/CODEOWNERS"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 actarus314 and the contributors of Awesome LEGO"
 SPDX-License-Identifier = "CC-BY-NC-SA-4.0"

@@ -2,7 +2,7 @@
 
 *Maintainer's working notes, in French: brief of the batch that sets up mechanical guards.*
 
-Demande de Romain du 26/11/2026 : « je pensais à des gardes-fous et optimisateurs mécaniques » (22 h 10), puis « mettre en place l'outillage pour audit-depot » (23 h 29). Ligne : AL-50 de `dev/registre.md`. Lot sans numéro de version (automatisation), demande de fusion séparée de toute demande qui porte `VERSION`.
+Demande du mainteneur du 26/11/2026 : « je pensais à des gardes-fous et optimisateurs mécaniques » (22 h 10), puis « mettre en place l'outillage pour audit-depot » (23 h 29). Ligne : AL-50 de `dev/registre.md`. Lot sans numéro de version (automatisation), demande de fusion séparée de toute demande qui porte `VERSION`.
 
 ## Objet
 

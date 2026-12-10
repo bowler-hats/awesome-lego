@@ -2,7 +2,7 @@
 
 *Maintainer's working notes, in French: brief of the batch that keeps the focus when details.json arrives in brand mode.*
 
-Ligne : AL-94 de `dev/registre.md`, lancée par Romain le 29/11 à 19 h 54. Correctif (vX.Y.Z) : la page change pour le visiteur (fragment de type `patch`). Relecture : ciblée Sonnet.
+Ligne : AL-94 de `dev/registre.md`, lancée par le mainteneur le 29/11 à 19 h 54. Correctif (vX.Y.Z) : la page change pour le visiteur (fragment de type `patch`). Relecture : ciblée Sonnet.
 
 ## Constat (29/11, lot garde-attente)
 

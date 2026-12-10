@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Chromium (headless shell) and the system packages it needs, for scripts/check_site.py and scripts/readme_image.py
-# on a GitHub runner (workflows Render and Version). Playwright comes from tests/requirements.txt.
+# on a GitHub runner (workflow Render). Playwright comes from tests/requirements.txt.
 #
 # ~/fonts holds the packages kept by an earlier run (actions/cache): the fonts that Playwright installs came at
 # 60 kB/s from the Ubuntu mirror on some runs. KEPT_THIS_WEEK=true (exact hit of the weekly key): they are installed

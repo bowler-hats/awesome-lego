@@ -206,7 +206,7 @@ class MachineFiles(unittest.TestCase):
         self.assertNotIn("Couvre LEGO officiel", self.md["fr"])  # in a French sentence, "de marque LEGO"
 
     def test_repository_lists_unchanged_by_the_web_mode(self):
-        for (kind, lang), f in build.FILES.items():  # not the committed file: a pull request that changes the lists leaves it to Version
+        for (kind, lang), f in build.FILES.items():  # not the committed file: the generated files are written by scripts/pret.sh before the merge
             self.assertEqual(build.readme(self.cats, lang, kind), self.plain[kind, lang], f)
 
     def test_llms_txt_follows_the_convention(self):  # llmstxt.org: H1, summary in a quotation, H2 lists of "[name](url): notes", Optional last
