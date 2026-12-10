@@ -237,8 +237,13 @@ def unnumber(root, base):
     """VERSION, CHANGELOG.md and .changes/ as on base (the merge base of the branch with main), with the fragments the
     branch added: its number taken back, before main is merged into it and it is numbered again (scripts/pret.sh)."""
     kept = added_fragments(base, "HEAD")
+    source = base
+    if subprocess.run(["git", "cat-file", "-e", f"{base}:.changie.yaml"], cwd=root, capture_output=True).returncode:
+        # base before changie (the pull request that brings it): as the branch was just before its first number
+        first = git("log", "--full-history", "--no-merges", "--reverse", "--format=%H", f"{base}..HEAD", "--", "VERSION", cwd=root).split()
+        source = f"{first[0]}^" if first else "HEAD"
     shutil.rmtree(root / CHANGES, ignore_errors=True)
-    git("checkout", "--quiet", base, "--", CHANGES, *NUMBER_FILES, cwd=root)
+    git("checkout", "--quiet", source, "--", CHANGES, *NUMBER_FILES, cwd=root)
     for name, text in kept.items():
         (root / UNRELEASED / name).write_text(text, encoding="utf-8")
 
