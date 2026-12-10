@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
+      # The action downloads the lychee release of its lycheeVersion (v0.24.2) without checking a digest; it has no input
+      # to check one or to skip the download, so the binary is pinned only by that version tag.
       # 401 and 403: a bot check in front of a public page; 405: an endpoint that answers only another method (an MCP server); 429: a rate limit
       - id: lychee
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0

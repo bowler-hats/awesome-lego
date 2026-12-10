@@ -15,16 +15,41 @@ jobs:
       contents: read   # ClusterFuzzLite clones this repository itself (no checkout step, as in its documentation)
       actions: read    # it lists and downloads the artifacts of earlier runs with the token: the corpus grows from week to week
     steps:
+      # The images of ClusterFuzzLite's actions build_fuzzers and run_fuzzers (google/clusterfuzzlite@884713a6c30a, v1),
+      # called directly to pin them by digest: their action.yml name them by the moving tag v1. Each env is what that
+      # action.yml passed, input by input (defaults and empty values included); the images read no INPUT_ variable.
       - name: Build the fuzz targets (.clusterfuzzlite/)
-        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
-        with:
-          language: python
-          sanitizer: address
+        uses: docker://gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:v1@sha256:15f232bf9defac2c4bcb0800e2ec569ede941143ea0cf387b34fdc9810a40386
+        env:
+          ALLOWED_BROKEN_TARGETS_PERCENTAGE: ""
+          BAD_BUILD_CHECK: "true"
+          UPLOAD_BUILD: "false"
+          LANGUAGE: python
+          DRY_RUN: "false"
+          SANITIZER: address
+          PROJECT_SRC_PATH: ""
+          GITHUB_TOKEN: ""
+          GIT_STORE_REPO: ""
+          GIT_STORE_BRANCH: ""
+          GIT_STORE_BRANCH_COVERAGE: ""
+          CFL_PLATFORM: github
+          LOW_DISK_SPACE: "True"
+          KEEP_UNAFFECTED_FUZZ_TARGETS: "false"
       - name: Fuzz for 10 minutes in all
-        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}   # read-only (permissions above); required by the action
-          mode: batch
-          fuzz-seconds: 600
-          sanitizer: address
-          language: python
+        uses: docker://gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:v1@sha256:f49a70aeff476c01398468fa71705123e4a25868c306d4c23ca4b068381065b8
+        env:
+          FUZZ_SECONDS: "600"
+          MODE: batch
+          LANGUAGE: python
+          DRY_RUN: "false"
+          SANITIZER: address
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # read-only (permissions above); required by run_fuzzers
+          LOW_DISK_SPACE: "True"
+          GIT_STORE_REPO: ""
+          GIT_STORE_BRANCH: main
+          GIT_STORE_BRANCH_COVERAGE: gh-pages
+          REPORT_UNREPRODUCIBLE_CRASHES: "false"
+          OUTPUT_SARIF: "false"
+          MINIMIZE_CRASHES: "false"
+          CFL_PLATFORM: github
+          PARALLEL_FUZZING: "false"
