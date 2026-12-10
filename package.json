@@ -4,8 +4,8 @@
   "description": "Tools of the checks (README lint, accessibility of the website) and third-party files the website keeps (MiniSearch, fonts), copied by scripts/vendor.py; the website itself needs no build step from npm.",
   "license": "AGPL-3.0-only",
   "devDependencies": {
-    "@fontsource-variable/nunito": "5.3.0",
-    "@fontsource/press-start-2p": "5.3.0",
+    "@fontsource-variable/nunito": "5.3.1",
+    "@fontsource/press-start-2p": "5.3.1",
     "awesome-lint": "2.3.0",
     "axe-core": "4.14.1",
     "minisearch": "7.2.0",
