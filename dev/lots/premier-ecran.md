@@ -2,7 +2,7 @@
 
 *Maintainer's working notes, in French: brief of the first-screen batch.*
 
-Ligne : AL-82 de `dev/registre.md`, réorientée par Romain le 29/11 à 13 h 25 (« réoriente AL-82 vers le premier écran ») ; elle visait d'abord la liste rendue à l'avance (mesure du 27/11 dans `dev/lots/acces-machines.md`). Version mineure. Relecture : ciblée Sonnet, captures à 320, 390, 1440 et 5120 px.
+Ligne : AL-82 de `dev/registre.md`, réorientée par le mainteneur le 29/11 à 13 h 25 (« réoriente AL-82 vers le premier écran ») ; elle visait d'abord la liste rendue à l'avance (mesure du 27/11 dans `dev/lots/acces-machines.md`). Version mineure. Relecture : ciblée Sonnet, captures à 320, 390, 1440 et 5120 px.
 
 ## Constat (29/11, mesures sur une copie du site)
 

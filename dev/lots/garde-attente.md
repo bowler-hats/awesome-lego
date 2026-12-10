@@ -2,7 +2,7 @@
 
 *Maintainer's working notes, in French: brief of the batch that guards the wait for the second data block.*
 
-Ligne : AL-93 de `dev/registre.md`, lancée par Romain le 29/11 à 17 h 41. Pas de version : le lot ne change que les contrôles (fragment de type `none`). Relecture : ciblée Sonnet.
+Ligne : AL-93 de `dev/registre.md`, lancée par le mainteneur le 29/11 à 17 h 41. Pas de version : le lot ne change que les contrôles (fragment de type `none`). Relecture : ciblée Sonnet.
 
 ## Contexte
 

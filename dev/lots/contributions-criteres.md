@@ -77,7 +77,7 @@ Les annuaires commerciaux d'outils d'IA vendent souvent l'inscription. Selon zer
 3. **Ancienneté et activité minimales** : la ressource est en ligne et active depuis un certain temps, avec des exceptions explicites. Seuils observés : 30 jours (sindresorhus), 3 mois (F-Droid), 4 mois (awesome-selfhosted).
    - Vérifiable : date d'enregistrement du domaine (ICANN Lookup, RDAP), première capture dans la Wayback Machine, date du premier commit ou de la première version publiée.
    - Limite : un projet développé en privé puis ouvert d'un coup paraît jeune (Habr, voir question 4). D'où l'idée d'une liste d'attente plutôt qu'un refus.
-4. **Payant ou compte : le dire dans la fiche** : ce qui exige un paiement ou un compte est indiqué dans la fiche (Mozilla 2.2), sans être exclu (ce qui va dans le sens de Romain).
+4. **Payant ou compte : le dire dans la fiche** : ce qui exige un paiement ou un compte est indiqué dans la fiche (Mozilla 2.2), sans être exclu (ce qui va dans le sens du mainteneur).
    - Vérifiable : page des prix et conditions publiques.
    - Pas vérifiable : un prix montré seulement au moment du paiement.
 5. **Étiquettes plutôt qu'exclusion** (modèle des anti-features de F-Droid) : pour une ressource admissible malgré un défaut, la fiche porte une marque visible, par exemple publicité, pistage, dépendance à un seul service, compte obligatoire ou expédition depuis l'extérieur de l'Union européenne.
@@ -246,7 +246,7 @@ Aucune règle de Brickset sur les liens, les outils ou les vendeurs n'a été tr
 
 Les numéros 9 (délai de réaction) et 16 (score automatique) sont des pratiques plus que des critères d'admission.
 
-Lien avec ce qu'a dit Romain le 28/11/2026 (ressource de son auteur ou payante acceptée ; vérifier qu'elle fonctionne bien, que ce n'est pas une arnaque et qu'elle n'est pas redondante) :
+Lien avec ce qu'a dit le mainteneur le 28/11/2026 (ressource de son auteur ou payante acceptée ; vérifier qu'elle fonctionne bien, que ce n'est pas une arnaque et qu'elle n'est pas redondante) :
 - « fonctionne bien » correspond aux critères 2, 3 et 20 ;
 - « pas une arnaque » correspond aux critères 10 à 15, 18 et 19 ;
 - « pas redondante » correspond aux critères 1 et 7.
@@ -297,7 +297,7 @@ Fichiers locaux lus : `contributing.md`, `data/brands.toml` (fiche Mould King).
    - Wikipedia (ELCOI) demande d'éviter de lier son propre site.
    - HACS exige au contraire que ce soit le propriétaire qui propose.
    - AlternativeTo et F-Droid acceptent l'auteur.
-   - La position de Romain rejoint HACS et AlternativeTo. La parade de Wikipedia (laisser décider un autre) correspond déjà au tri par une session tierce.
+   - La position du mainteneur rejoint HACS et AlternativeTo. La parade de Wikipedia (laisser décider un autre) correspond déjà au tri par une session tierce.
 2. **Ressource payante.**
    - Wikipedia (ELNO 6) et public-apis l'écartent ou exigent une offre gratuite.
    - Mozilla et AlternativeTo l'admettent, à condition que ce soit dit.
