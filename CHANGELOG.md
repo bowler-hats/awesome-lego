@@ -4,6 +4,9 @@ One short entry per version; the details are in its pull request and its commits
 
 # v4.x — The directory for builders of every age: children, their parents and teachers, as well as adults; an about page says how it is made and how to take part.
 
+## v4.15.1 (2026-12-10)
+Versions: numbered X.Y.Z and written in the pull request before its merge, checked by Check against its fragments, so main never holds a change without its number. About page: says how a change is checked and merged.
+
 ## v4.15 — 2026-12-05
 Website: the directory loses its template marks (yellow bars, labels in capitals and monospace, a date line cut by a dot), folds its map and writes "Where to start" in running lines on every screen, the first entry 690 px higher or more on a computer. Changing the language from the other entries of a brand keeps that list open and the place.
 

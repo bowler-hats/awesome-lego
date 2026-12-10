@@ -1,0 +1,26 @@
+# changie (https://changie.dev), pinned in scripts/changie.sh: fragments in .changes/unreleased/, one file per version in
+# .changes/, CHANGELOG.md rebuilt from them. Written and checked by scripts/changes.py (MAINTENANCE.md, section Versions).
+changesDir: .changes
+unreleasedDir: unreleased
+headerPath: header.tpl.md
+changelogPath: CHANGELOG.md
+versionExt: md
+versionFormat: '## v{{.Version}} ({{.Time.Format "2006-01-02"}})'
+kindFormat: ''
+changeFormat: '{{.Body}}'
+newlines:
+  afterChangelogHeader: 1
+  beforeChange: 0
+  afterChange: 1
+  afterVersion: 0
+  beforeVersion: 0
+  endOfVersion: 1
+kinds:
+  - label: major
+    auto: major
+  - label: minor
+    auto: minor
+  - label: patch
+    auto: patch
+  - label: none
+    auto: none

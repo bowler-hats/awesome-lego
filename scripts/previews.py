@@ -3,8 +3,8 @@
 Usage: python3 scripts/previews.py OUT   (run by the Preview workflow; standard library only)
 
 Builds the open pull requests whose branch is in this repository (never a fork; OUT/<number>/), each merged with
-main as its merge will publish it (the branch alone when it conflicts with main), its fragments assembled as Version
-will (scripts/changes.py assemble: the number and the entry its merge gives), with the merged scripts and the
+main as its merge will publish it (the branch alone when it conflicts with main), numbered as scripts/pret.sh will
+(scripts/changes.py number: the number and the entry its merge gives), with the merged scripts and the
 measurements of the published website, every page marked: a banner that says it is a preview and the number its
 merge gives, and `noindex` for search engines. The Preview workflow runs again when main moves, so the number stays
 right. OUT/index.html lists the previews. The earlier commits of a pull request that change the website stay
@@ -39,7 +39,7 @@ MAX = 20   # previews built per run: beyond, the oldest open requests go without
 MAX_COMMITS = 10   # commits kept per pull request, the head included (maintainer, 28 Nov 2026)
 MAX_EARLIER = 50   # earlier commits built per run, all pull requests together: (MAX + MAX_EARLIER) × about 4 MB stays near 300 MB
 BUDGET = 12 * 60   # seconds of the run after which no earlier commit is built (the job stops at 20 minutes; the heads come first)
-SITE = ("site-src/", "scripts/build.py", "scripts/changes.py", "media/", "data/", "changes/", "VERSION", "CHANGELOG.md")   # what a commit changes the website with
+SITE = ("site-src/", "scripts/build.py", "scripts/changes.py", "media/", "data/", ".changes/", "VERSION", "CHANGELOG.md")   # what a commit changes the website with
 BANNER = {"en": "Preview of {what} (commit {sha}{merged}){gives}: not the published website.",
           "fr": "Aperçu de {what} (commit {sha}{merged}){gives} : ce n'est pas le site publié."}
 GIVES = {"en": ", its merge gives v{v}", "fr": ", sa fusion donne la v{v}"}
@@ -140,7 +140,7 @@ def digest(site):
 
 def fetch(sha, cwd=ROOT, remote="origin"):
     """main and sha with their whole history (12 MB, about a second, measured on 28 Nov 2026): the merge base, the
-    branch's commits and the numbers of `changes.py assemble` then never depend on a depth. The checkout of the job
+    branch's commits and the numbers of `changes.py number` then never depend on a depth. The checkout of the job
     is one commit deep: the first call fetches the rest (`--unshallow`), the next ones only what is new. A depth
     (`--depth=200`) failed on a run started by a push to main: the checkout holds main one commit deep and a depth
     does not deepen a commit already there, so every preview rebuilt after a merge was built alone (28 Nov 2026)."""
@@ -193,12 +193,12 @@ def note_of(r, notes_by_sha):
 
 
 def site_of(sha, wt, env):
-    """In the new worktree wt: sha merged with main, its fragments assembled, built. (merged, version)."""
+    """In the new worktree wt: sha merged with main, numbered, built. (merged, version)."""
     main_sha = subprocess.run(["git", "rev-parse", "refs/remotes/origin/main"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     subprocess.run(["git", "worktree", "add", "-q", "--detach", str(wt), main_sha], cwd=ROOT, check=True, timeout=120)
     merged = merge_with_main(wt, sha)
-    done = subprocess.run([sys.executable, "scripts/changes.py", "assemble"], cwd=wt, env=env, capture_output=True,
-                          text=True, check=True, timeout=120).stdout  # VERSION and CHANGELOG.md as Version will write them
+    done = subprocess.run([sys.executable, "scripts/changes.py", "number", "--base", main_sha], cwd=wt, env=env, capture_output=True,
+                          text=True, check=True, timeout=300).stdout  # VERSION and CHANGELOG.md as scripts/pret.sh writes them
     version = re.sub(r"^version=", "", done.strip()) if done.startswith("version=") else ""
     metrics = ROOT / "data" / "metrics.json"
     if metrics.exists():

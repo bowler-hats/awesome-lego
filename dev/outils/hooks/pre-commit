@@ -1,15 +1,48 @@
 #!/bin/bash
-# Refuse un commit qui porte un secret (clé, jeton, mot de passe) : le seul contrôle armé avant le commit, parce
-# qu'un secret entré dans l'historique ne se découvre pas après coup. Armé par passation.sh --maj-outils
+# Refuse un commit qui porte un secret (clé, jeton, mot de passe), par son contenu (gitleaks) ou par son nom : les seuls
+# contrôles armés avant le commit, parce qu'un secret entré dans l'historique ne se découvre pas après coup. Armé par passation.sh --maj-outils
 # (core.hooksPath) ; un clone arrive désarmé, passation.sh --strict le signale.
+# Une ligne par commit et par contrôle au journal des contrôles (15/11/2026 ; noms de secrets, 16/11) : verdict 0, 1 ou skip ; une panne d'écriture
+# ne change rien au verdict. Format : references/controles-passation.md (outils-versionnement).
+occasion(){
+  d="${XDG_STATE_HOME:-$HOME/.local/state}/kapn"
+  { mkdir -p "$d" && printf '%s\tgit-hook\t%s\t%s\t\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${3:-pre-commit gitleaks}" "$1" "$2" \
+      "$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)" >> "$d/gardes.tsv"; } 2>/dev/null || true
+}
+# Là où gitleaks, qui lit le contenu, ne voit rien (16/11/2026, repris de verify-secret-blindspots de template/) : un
+# fichier du commit nommé comme un secret, un identifiant dans l'adresse d'un dépôt distant ; la valeur n'est jamais
+# affichée. Modèles et exemples (.example, .sample : code en anglais, route du 14/10/2026 ; .exemple refusé depuis le
+# 16/11/2026) et textes (.md, .txt, .rst, .html) passent. Un fichier
+# suivi à dessein se nomme dans NOMS_SECRETS_PERMIS de passation.conf (chemins séparés par des espaces) : exception
+# nommée, fichier par fichier ; aucune sortie générale, une détection n'est jamais levée en bloc.
+motif='(^|/)(\.env|\.envrc|secrets?|credentials?|id_rsa|id_ed25519|\.npmrc|\.netrc|\.pypirc|service-account|serviceaccount)([._-][A-Za-z0-9._-]*)?$|\.(pem|key|p12|pfx|keystore|jks)$'
+permis=""; [ -f passation.conf ] && permis=$(sed -nE "s/^NOMS_SECRETS_PERMIS=[\"']?([^\"']*)[\"']?.*/\1/p" passation.conf | head -1)   # guillemets doubles, simples ou aucun
+noms=""
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  case " $permis " in *" $p "*) continue;; esac
+  noms="$noms$p "
+done < <(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR 2>/dev/null | grep -iE "$motif" | grep -viE '\.(example|sample)$|gitleaksignore|\.(md|txt|rst|html)$')   # chemins non ASCII en clair
+distants=""   # boucle hors de $(…) : bash 3.2 de macOS y lit la parenthèse d'un motif de case comme la fin du $(…)
+# adresse http(s) qui porte un identifiant (jeton, mot de passe), de récupération ou de poussée ; ssh://git@… et git@… passent
+while read -r k u; do
+  if [[ "$u" =~ ^https?://[^/@]+@ ]]; then r="${k#remote.}"; r="${r%.*}"; case " $distants " in *" $r "*) ;; *) distants="$distants$r ";; esac; fi   # arobase avant le premier /
+done < <(git config --get-regexp '^remote\..*\.(push)?url$' 2>/dev/null)
+if [ -n "$noms$distants" ]; then
+  [ -n "$noms" ] && echo "✗ fichier(s) nommé(s) comme un secret dans ce commit : $noms(un modèle se nomme .example ou .sample ; un fichier suivi à dessein, sans secret : NOMS_SECRETS_PERMIS de passation.conf)" >&2
+  [ -n "$distants" ] && echo "✗ identifiant dans l'adresse du dépôt distant : $distants(valeur non affichée ; git remote set-url <nom> <adresse sans identifiant>)" >&2
+  echo "  commit refusé." >&2
+  occasion 1 "nom de secret ou adresse distante" "pre-commit noms-secrets"; exit 1
+fi
+occasion 0 "" "pre-commit noms-secrets"
 if ! command -v gitleaks >/dev/null 2>&1; then
-  [ "${SANS_GITLEAKS:-}" = 1 ] && { echo "· gitleaks absent : commit non contrôlé (SANS_GITLEAKS=1)" >&2; exit 0; }
+  [ "${SANS_GITLEAKS:-}" = 1 ] && { echo "· gitleaks absent : commit non contrôlé (SANS_GITLEAKS=1)" >&2; occasion skip "SANS_GITLEAKS=1"; exit 0; }
   echo "✗ gitleaks absent : ce commit n'est pas contrôlé, donc refusé. Installer gitleaks (brew install gitleaks)," >&2
   echo "  ou commiter en connaissance de cause : SANS_GITLEAKS=1 git commit …" >&2
-  exit 1
+  occasion 1 "gitleaks absent"; exit 1
 fi
 gitleaks git --pre-commit --staged --redact --no-banner --log-level error; rc=$?
-[ $rc -eq 0 ] && exit 0
-if [ $rc -eq 1 ]; then echo "✗ secret détecté dans ce commit (détail ci-dessus, valeur masquée) : le retirer du fichier, jamais de --no-verify." >&2
-else echo "✗ gitleaks en erreur (code $rc) : commit non contrôlé, donc refusé ; version trop ancienne ? (gitleaks version)" >&2; fi
+[ $rc -eq 0 ] && { occasion 0 ""; exit 0; }
+if [ $rc -eq 1 ]; then occasion 1 "secret"; echo "✗ secret détecté dans ce commit (détail ci-dessus, valeur masquée) : le retirer du fichier, jamais de --no-verify." >&2
+else occasion 1 "gitleaks en erreur ($rc)"; echo "✗ gitleaks en erreur (code $rc) : commit non contrôlé, donc refusé ; version trop ancienne ? (gitleaks version)" >&2; fi
 exit 1

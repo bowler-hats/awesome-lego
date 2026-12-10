@@ -16,16 +16,15 @@ This list aims to be accurate and current, and complete where no reference exist
 
 **Edit the data yourself:**
 1. Edit the TOML file of the category in [`data/`](data/), following [`data/SCHEMA.md`](data/SCHEMA.md); a new entry gets `added` set to the day it enters the directory (it feeds the site's feed of new resources). `README.md`, `full-list.md` and the category list of the issue form are generated: do not edit them by hand.
-2. Run `python3 scripts/build.py --check` (the latest Python release, no dependency; the checks run on it only) and commit the data only: `README.md`, `full-list.md`, the category list of the issue form, `VERSION` and `CHANGELOG.md` are written after the merge (a pull request that changes them fails its checks). To see the website, run `python3 scripts/build.py --site-only && python3 -m http.server -d site` and open http://localhost:8000. The checks of the pull request also run `python3 -m unittest discover -s tests` and, when the website changes, `python3 scripts/check_site.py` (needs `npm ci` and `pip install -r tests/requirements.txt`, then `python3 -m playwright install chromium`; add `--dejavu` to draw the page with the wider fonts of the GitHub runners).
-3. Add a file `changes/<name>.md` (lowercase letters, digits and hyphens) that says what changes in two sentences, 550 characters at most, under its type: `major`, `minor`, `patch` or `none`, as [MAINTENANCE.md](MAINTENANCE.md#versions) defines them (a major one adds a second line `series:`); a change of `data/`, of the website or of the scripts that make its pages without it fails the checks (type `none` when no page shows the change). For example
+2. Run `python3 scripts/build.py --check --draft` (the latest Python release, no dependency; the checks run on it only) and commit the data only: `README.md`, `full-list.md`, the category list of the issue form, `VERSION` and `CHANGELOG.md` are written by the maintainers just before the merge (`scripts/pret.sh`; a number written by hand fails the checks). To see the website, run `python3 scripts/build.py --site-only && python3 -m http.server -d site` and open http://localhost:8000. The checks of the pull request also run `python3 -m unittest discover -s tests` and, when the website changes, `python3 scripts/check_site.py` (needs `npm ci` and `pip install -r tests/requirements.txt`, then `python3 -m playwright install chromium`; add `--dejavu` to draw the page with the wider fonts of the GitHub runners).
+3. Add a file `.changes/unreleased/<name>.yaml` (letters, digits, hyphens and underscores) that says what changes in two sentences, 550 characters at most, with its kind: `major`, `minor`, `patch` or `none`, as [MAINTENANCE.md](MAINTENANCE.md#versions) defines them (a major one adds `custom:` then `  series: '<the heading of the new series>'`); a change of `data/`, of the website or of the scripts that make its pages without it fails the checks (kind `none` when no page shows the change). For example
 
    ```
-   type: minor
-
-   Data: 3 museums in Denmark, and the address of a club that moved.
+   kind: minor
+   body: 'Data: 3 museums in Denmark, and the address of a club that moved.'
    ```
 
-   The version number and the CHANGELOG entry are written from it after the merge. `python3 scripts/changes.py check` reads it.
+   `bash scripts/changie.sh new --kind minor --body '…'` writes one ([changie](https://changie.dev)). The version number and the CHANGELOG entry are written from it just before the merge. `python3 scripts/changes.py check` reads it.
 4. Open a pull request. Checks validate the data, the fragment and the site; links are tested every week by a separate job.
 
 **Code:** a change of the scripts, the workflows or the website comes with its tests in [`tests/`](tests/): a new function or check gets a test that fails without it (a check is tried on a defect planted on purpose), and a fixed bug gets a test that reproduces it. `python3 -m unittest discover -s tests` runs them; the Check workflow runs them on every pull request, and Render checks the website in a browser.

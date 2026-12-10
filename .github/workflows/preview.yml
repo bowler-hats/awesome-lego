@@ -3,10 +3,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     # what changes the website; a closed request matches when it changed one of these, the only case with a preview to remove
-    paths: ["site-src/**", "scripts/build.py", "scripts/previews.py", "scripts/compare.html", "media/**", "!media/site-preview*.png", "data/**", "changes/**", "VERSION", "CHANGELOG.md", ".github/workflows/preview.yml"]
+    paths: ["site-src/**", "scripts/build.py", "scripts/previews.py", "scripts/compare.html", "media/**", "!media/site-preview*.png", "data/**", ".changes/**", "VERSION", "CHANGELOG.md", ".github/workflows/preview.yml"]
   push:
     branches: [main]   # each preview is the pull request merged with main: rebuilt when main moves
-    paths: ["site-src/**", "scripts/build.py", "scripts/previews.py", "scripts/compare.html", "media/**", "!media/site-preview*.png", "data/**", "changes/**", "VERSION", "CHANGELOG.md", ".github/workflows/preview.yml"]   # the same list as above
+    paths: ["site-src/**", "scripts/build.py", "scripts/previews.py", "scripts/compare.html", "media/**", "!media/site-preview*.png", "data/**", ".changes/**", "VERSION", "CHANGELOG.md", ".github/workflows/preview.yml"]   # the same list as above
 permissions: {}
 jobs:
   build:
@@ -92,7 +92,7 @@ jobs:
           body="<!-- preview -->
           **Preview of this pull request**: ${url} (French: ${url}fr/). Its commits that change the website, oldest first, the versions to compare in bold: ${url}c/ · side by side: ${url}compare/
 
-          Commit ${SHA:0:7}, merged with \`main\` (alone if they conflict), online a few minutes after this comment (the **Preview** run, then the **Pages** run it starts). The banner of each page gives the number its merge gives, and the website its changelog entry, as Version will write them; rebuilt each time \`main\` moves, hidden from search engines, removed when the pull request is closed."
+          Commit ${SHA:0:7}, merged with \`main\` (alone if they conflict), online a few minutes after this comment (the **Preview** run, then the **Pages** run it starts). The banner of each page gives the number its merge gives, and the website its changelog entry, as \`scripts/pret.sh\` will write them before the merge; rebuilt each time \`main\` moves, hidden from search engines, removed when the pull request is closed."
           fi
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- preview -->"))) | .id' | head -n1)
           if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
