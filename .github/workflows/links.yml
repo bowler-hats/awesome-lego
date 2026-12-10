@@ -1,8 +1,8 @@
 name: Links
-run-name: ${{ inputs.dry_run && 'Links (dry run)' || 'Links' }}   # Data fixes does not follow a dry run
+run-name: ${{ inputs.dry_run && 'Links (dry run)' || 'Links' }}
 on:
   schedule:
-    - cron: "23 5 * * 3"   # weekly, Wednesdays; Data fixes starts when this run ends
+    - cron: "23 5 * * 3"   # weekly, Wednesdays; Data fixes follows at 06:53
   workflow_dispatch:
     inputs:
       dry_run:
