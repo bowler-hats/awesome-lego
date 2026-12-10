@@ -19,7 +19,7 @@ flowchart LR
   fix --> merge
   m5 --> merge
   tpr --> merge
-  merge{{"Maintainer reads the preview<br/>and merges"}} --> main[("main")]
+  merge{{"Maintainer reads the preview<br/>and merges; a session<br/>merges its own"}} --> main[("main")]
   main -->|fragments of changes/| ver["Version writes the version on main<br/>(VERSION, CHANGELOG, generated files)"]
   ver -->|VERSION changed| rel["Release: tag<br/>and release notes"]
   ver -->|VERSION changed| pub["Pages publishes"]
@@ -79,7 +79,7 @@ How, task by task:
 - **Data fixes**: read each line; a line in bold says *other site, check the owner* (the address moved to another site); then squash and merge: a patch (`vX.Y.Z`).
 - **Broken links**: open in a browser each link of *Broken*, *They answer, but the page is dead* and *Failed twice in a row*; fix or remove the entry by a pull request, or leave it to the review. The folded lists need nothing.
 - **Monthly review**: read its summary, the guard line first, then squash and merge.
-- **Any pull request that changes the website**: open the preview from its comment (the website its merge would publish) and read the number its banner gives and the fragment of `changes/` (it becomes the entry of `CHANGELOG.md`, and the notes of an immutable release); merging publishes it, numbered, a minute later. Several changes meant to go out together go in one pull request.
+- **Any pull request that changes the website** (a session merges its own when green, and waits for the maintainer's word on a sensitive one: `CLAUDE.md`, Who merges): open the preview from its comment (the website its merge would publish) and read the number its banner gives and the fragment of `changes/` (it becomes the entry of `CHANGELOG.md`, and the notes of an immutable release); merging publishes it, numbered, a minute later. Several changes meant to go out together go in one pull request.
 - **Review instructions**: they live in the scheduled task of the review pass, outside this repository; replace them with the text written for the change.
 - **Renovate**: squash and merge when **Check** passes. For MiniSearch, a font or terser, first run `npm ci --ignore-scripts && python3 scripts/vendor.py && python3 scripts/build.py --check` on its branch and commit the files `vendor.py` changed, nothing else (the pull request says so).
 - **Security alerts** (**Security** tab, `SECURITY.md`): fix by a pull request, or dismiss a code scanning alert with its reason; for a secret, revoke it at its service first; only the maintainer dismisses a secret scanning alert.
