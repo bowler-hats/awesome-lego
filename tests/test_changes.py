@@ -254,6 +254,13 @@ class Numbering(unittest.TestCase):
         self.assertIn("version=4.16.0", self.number())
         self.assertEqual(self.check()[0], 0)
 
+    def test_the_merge_check_runs_on_replays_the_number(self):
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.number()
+        self.git("checkout", "-q", "--detach", "main")
+        self.git("merge", "-q", "--no-ff", "--no-edit", "pr")  # as GitHub builds it: main first, the fragment gone on both sides
+        self.assertEqual(self.changes("check", "--base", "HEAD^1")[0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
