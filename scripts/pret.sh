@@ -30,6 +30,11 @@ cd "$(git rev-parse --show-toplevel)"
 t0=$SECONDS waited=0 moved=0
 generated='README\.md|full-list\.md|\.github/ISSUE_TEMPLATE/add-resource\.yml|media/site-preview(-dark)?\.png'   # written by scripts/build.py and readme_image.py
 api() { gh api "$@"; }
+fetch() {   # named refspecs: a clone made for one branch (--single-branch) has no origin/<branch> otherwise
+  local specs=() b
+  for b in "$@"; do specs+=("+refs/heads/$b:refs/remotes/origin/$b"); done
+  git fetch -q origin "${specs[@]}"
+}
 pr() { api "repos/$repo/pulls/$n" --jq "$1"; }
 
 [ "$(pr .state)" = open ] || { echo "#$n is not open" >&2; exit 1; }
@@ -37,7 +42,7 @@ pr() { api "repos/$repo/pulls/$n" --jq "$1"; }
 ref=$(pr .head.ref)
 [ "$(git rev-parse --abbrev-ref HEAD)" = "$ref" ] || { echo "check out the branch $ref first" >&2; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "commit or set aside the changes first" >&2; exit 1; }
-git fetch -q origin "$ref" main
+fetch "$ref" main
 git merge-base --is-ancestor "origin/$ref" HEAD \
   || { echo "the branch on GitHub has commits this clone lacks: git merge origin/$ref first" >&2; exit 1; }
 body=$(pr .body)   # read whole first: a pipe cut short by head would fail under pipefail
@@ -61,13 +66,13 @@ while :; do
   [ -z "$busy" ] && break
   [ $(( SECONDS - t0 )) -lt 1800 ] || { echo "still in flight after 30 minutes:$busy; nothing done" >&2; exit 1; }
   echo "waiting for$busy"; waited=$(( waited + 1 )); sleep 30
-  git fetch -q origin main; main_version=$(git show origin/main:VERSION | tr -d '[:space:]')
+  fetch main; main_version=$(git show origin/main:VERSION | tr -d '[:space:]')
 done
 
 while :; do
   # 2. up to date with main: a number written against an older main is taken back first, a conflict in the generated
   #    files takes main's side (written again in 3), any other conflict stops it
-  git fetch -q origin main
+  fetch main
   if ! git merge-base --is-ancestor origin/main HEAD; then
     mb=$(git merge-base origin/main HEAD)
     if [ "$(git show "$mb:VERSION" | tr -d '[:space:]')" != "$(tr -d '[:space:]' < VERSION)" ]; then
@@ -101,7 +106,7 @@ while :; do
     git commit -q -m "Number: v$(tr -d '[:space:]' < VERSION)"
   fi
   since=$(date -u -d '-5 seconds' +%Y-%m-%dT%H:%M:%SZ) triggered=false   # a few seconds for the clocks
-  [ "$(git rev-parse "origin/$ref")" = "$(git rev-parse HEAD)" ] || triggered=true
+  [ "$(pr .head.sha)" = "$(git rev-parse HEAD)" ] || triggered=true
   git push -q origin "HEAD:$ref"
   head=$(git rev-parse HEAD)
   # 4. ready, then every check of the head; after a push or the switch to ready, a Check run started since then
@@ -122,7 +127,7 @@ while :; do
   [ -z "$bad" ] || { echo "red on $head: $bad" >&2; exit 1; }
   $merge || { echo "green and ready, not merged (--no-merge)"; break; }
   # 5. main still where the number was written, then the merge on the tested head
-  git fetch -q origin main
+  fetch main
   if [ "$(git rev-parse origin/main)" != "$base" ]; then
     moved=$(( moved + 1 )); echo "main moved: up to date again and numbered again"; continue
   fi
