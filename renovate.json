@@ -68,10 +68,9 @@
       "allowedVersions": "<3.14"
     },
     {
-      "description": "Images of the fuzzing (the base of .clusterfuzzlite/Dockerfile, those of ClusterFuzzLite called by .github/workflows/fuzzing.yml), rebuilt upstream every day: their digests are renewed once a month, in one pull request. Without the 3-day delay, which a digest replaced every day would never pass; the fuzzing job holds no secret and only reads.",
+      "description": "Base image of the fuzzing (.clusterfuzzlite/Dockerfile), rebuilt upstream every day: its digest is renewed once a month, in one pull request. Without the 3-day delay, which a digest replaced every day would never pass; the fuzzing job holds no secret and only reads.",
       "matchFileNames": [
-        ".clusterfuzzlite/Dockerfile",
-        ".github/workflows/fuzzing.yml"
+        ".clusterfuzzlite/Dockerfile"
       ],
       "matchUpdateTypes": [
         "digest"
