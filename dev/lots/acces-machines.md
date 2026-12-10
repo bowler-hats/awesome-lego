@@ -2,7 +2,7 @@
 
 *Maintainer's working notes, in French: brief of the machine access batch (robots.txt, sitemap, llms.txt, Markdown list, structured data).*
 
-Ligne : AL-81 de `dev/registre.md`. Ouvert le 27/11/2026 (question de Romain en vocal, puis échanges vocaux jusqu'à 23 h 27 : « fais tout ce que l'on a dit sans oublier d'étapes »). Type : mineur (le site sert des fichiers de plus et deux liens de plus ; rien ne change à l'affichage de l'annuaire). Relecture : ciblée Sonnet.
+Ligne : AL-81 de `dev/registre.md`. Ouvert le 27/11/2026 (question du mainteneur en vocal, puis échanges vocaux jusqu'à 23 h 27 : « fais tout ce que l'on a dit sans oublier d'étapes »). Type : mineur (le site sert des fichiers de plus et deux liens de plus ; rien ne change à l'affichage de l'annuaire). Relecture : ciblée Sonnet.
 
 ## Constat de départ (mesuré le 27/11/2026, v4.8 en ligne)
 
@@ -11,10 +11,10 @@ Ligne : AL-81 de `dev/registre.md`. Ouvert le 27/11/2026 (question de Romain en 
 - `llms.txt` : 97 % des fichiers ne reçoivent aucune requête, lus surtout par les agents et outils de code (Ahrefs, 15/06/2026, 137210 domaines : https://ahrefs.com/blog/llmstxt-study/).
 - Convention llms.txt (https://llmstxt.org/, modifiée le 10/08/2026, lue le 27/11/2026) : titre H1 seul obligatoire, résumé en citation, listes de liens `[nom](url): notes` sous des H2, section `Optional` ; version Markdown d'une page sans nom de fichier en `index.md` ; `link rel="alternate" type="text/markdown"` vers elle et `rel="describedby"` vers le `llms.txt`.
 
-## Décisions de Romain (27/11/2026, vocal)
+## Décisions du mainteneur (27/11/2026, vocal)
 
 - Pas de refonte en HTML rendu à l'avance pour les robots : le site actuel (léger, rapide, sources séparées puis assemblées) se garde, sauf gain mesuré sur la vitesse et le reste. Le rendu à l'avance se **mesure en comparaison seulement**, temps de construction compris (« il ne faudrait pas que la génération prenne 3 plombes »).
-- Un renvoi en dur dans le HTML vers le contenu pour les machines (idée de Romain), affiné par Claude : liens `alternate` et `describedby` dans l'en-tête, lien visible dans le pied de page, `noscript` gardé pour le visiteur sans JavaScript.
+- Un renvoi en dur dans le HTML vers le contenu pour les machines (idée du mainteneur), affiné par Claude : liens `alternate` et `describedby` dans l'en-tête, lien visible dans le pied de page, `noscript` gardé pour le visiteur sans JavaScript.
 - Les fichiers pour machines suivent le site : écrits par la même construction, aux mêmes données, à chaque publication ; un contrôle de Check échoue si l'un manque ou si un lien mène nulle part.
 - **Tous les robots autorisés**, entraînement compris (« bloquer, c'est encore une fois déclaratif ; on n'a qu'à les laisser passer ») : le `robots.txt` n'interdit rien.
 - Générateur de site (Hugo, Astro) : pas maintenant ; regardé seulement si l'on veut une page par ressource ou si la construction devient pénible, et alors par comparaison mesurée côte à côte.
@@ -52,7 +52,7 @@ Se corrigent les constats de relecture qui touchent l'objet du lot (fichiers pou
 
 ## Livraison
 
-Demande #60 (branche `machine-access`), prête le 28/11 à 00 h 30, CI verte sur bfc5dec ; la fusion par la session a été refusée par le classement automatique (28/11, 00 h 31) : Romain fusionne. Vérifié sur l'aperçu (https://3001.club/preview/60/) : `index.md` et `fr/index.md` servis en `text/markdown; charset=utf-8`, `llms.txt` et `robots.txt` en `text/plain`, `sitemap.xml` en `application/xml` ; Chrome affiche la liste Markdown sans la télécharger. Relecture ciblée Sonnet (0 / 2 / 11) et contre-vérification (0 / 0 / 4) : détail dans le corps de la demande.
+Demande #60 (branche `machine-access`), prête le 28/11 à 00 h 30, CI verte sur bfc5dec ; la fusion par la session a été refusée par le classement automatique (28/11, 00 h 31) : le mainteneur fusionne. Vérifié sur l'aperçu (https://3001.club/preview/60/) : `index.md` et `fr/index.md` servis en `text/markdown; charset=utf-8`, `llms.txt` et `robots.txt` en `text/plain`, `sitemap.xml` en `application/xml` ; Chrome affiche la liste Markdown sans la télécharger. Relecture ciblée Sonnet (0 / 2 / 11) et contre-vérification (0 / 0 / 4) : détail dans le corps de la demande.
 
 ## Mesure du rendu à l'avance (27/11/2026, 23 h 35 à 23 h 50)
 
@@ -70,4 +70,4 @@ Prototype sur une copie de `site/` (v4.9, 749 fiches), rien de commité : la lis
 | Budget par fiche (`tests/budgets.json` : 1047 / 1069) | 1004 / 1026 | 1799 / 1857 | dépassé |
 | Construction (rendu des cartes en Python, simplifié) | 0.48 s | ≈ +5 ms | négligeable |
 
-Lecture : la liste paraît près de quatre fois plus tôt et les robots qui n'exécutent pas le JavaScript liraient les fiches ; en contrepartie, la recherche et les filtres répondent 0.7 s plus tard (page plus lourde à télécharger avant le script), et un redessin de 0.43 s gèle la page pendant la lecture. Ce redessin disparaîtrait si `app.js` reprenait les cartes déjà là au lieu de les redessiner (travail non mesuré) ; le retard de la recherche, non. La construction ne ralentit pas. Décision laissée à Romain : AL-82.
+Lecture : la liste paraît près de quatre fois plus tôt et les robots qui n'exécutent pas le JavaScript liraient les fiches ; en contrepartie, la recherche et les filtres répondent 0.7 s plus tard (page plus lourde à télécharger avant le script), et un redessin de 0.43 s gèle la page pendant la lecture. Ce redessin disparaîtrait si `app.js` reprenait les cartes déjà là au lieu de les redessiner (travail non mesuré) ; le retard de la recherche, non. La construction ne ralentit pas. Décision laissée au mainteneur : AL-82.

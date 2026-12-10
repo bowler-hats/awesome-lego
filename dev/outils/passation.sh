@@ -416,6 +416,9 @@ VUE_PORT=""                     # force le port de la vue d'avancement (calculé
                                 #   (« ! », voir FORME_STRICTE) ; outils dans dev/outils/ ou outils/
 FORME_STRICTE=""                # 1 : les contrôles de forme tolérés le 08/12/2026 (OUTILS, contexte hors de dev/, dossier d'outils,
                                 #   origin GitHub non déclaré, colonnes, statut d'une ligne, convention des Items) refusent ; vide : « ! »
+PROPRIETAIRE=""                 # nom du propriétaire du dépôt (10/12/2026, facultatif) : affiché dans les messages à la place de
+                                #   « le propriétaire », et reconnu comme auteur d'une décision dans le champ « qui » d'une ligne V ;
+                                #   un nom ne s'écrit jamais dans le code des outils, que reçoivent aussi les dépôts publics
 SKILLS_SOURCE=""                # dossier des skills dans le dépôt qui en est la source (ex. "skills") : --skills par défaut
 REPRISE=""                      # commande lancée à chaque passage (04/11/2026), ex. un contrôle de veille : code 0 à jour ; code 1
                                 #   (geste dû) ou autre (contrôle impossible) : échec sans --strict (la reprise), « ! » sous
@@ -553,6 +556,13 @@ intervalle(){                 # contrôles de l'intervalle depuis l'étiquette p
 import datetime, fnmatch, os, re, subprocess
 E = lambda k: os.environ.get(k, "")
 PI, CAND = E("PI"), E("CANDIDAT")
+PROP = E("PROPRIETAIRE").strip()                       # nom lu dans passation.conf ; vide : formule neutre
+AVEC_PROP = PROP or "le propriétaire"
+def de(n):                                              # « de » devant un nom, comme DE() de la vue d'avancement
+    if re.match(r"le [^A-Z]", n): return "du " + n[3:]
+    if n.startswith("les "): return "des " + n[4:]
+    return ("d'" if re.match(r"[aeiouhàâäéèêëîïôöùûü]", n, re.I) else "de ") + n
+DE_PROP = de(AVEC_PROP)
 def git(*a):
     r = subprocess.run(["bash", "-c", E("GITCMD") + ' "$@"', "_", *a], capture_output=True)
     return r.returncode, r.stdout.decode("utf-8", "replace")
@@ -657,7 +667,7 @@ if mod:
     _, trouve = git("grep", "-h", "-F", *[x for c in retirees for x in ("-e", c)], "HEAD") if retirees else (0, "")
     perdues = [c for c in retirees if c not in trouve]   # lignes entières : un seul appel à git, une citation contenue dans une autre comprise
     if perdues:
-        dire("signal", "citation(s) retirée(s) d'un fichier de règles et absente(s) du dépôt (constat : une règle déplacée garde les mots de Romain) : %s" % " ; ".join("« %s »" % c[:60] for c in perdues[:5]))
+        dire("signal", "citation(s) retirée(s) d'un fichier de règles et absente(s) du dépôt (constat : une règle déplacée garde les mots %s) : %s" % (DE_PROP, " ; ".join("« %s »" % c[:60] for c in perdues[:5])))
     elif retirees:
         dire("ok", "%d citation(s) retirée(s) des fichiers de règles, chacune présente ailleurs dans le dépôt" % len(retirees))
 # 4. registre et porteurs (constats)
@@ -689,7 +699,7 @@ if E("AV"):
     maint = lignes(show("HEAD", E("AV")))
     neuves = [i for i in maint if i not in avant]
     vneuves = [i for i, d in maint.items() if d["p"] == "V" and (i not in avant or avant[i]["brut"] != d["brut"])]
-    champs = (("qui", r"\b(Romain|Claude|oui de|décid|décision)"), ("pourquoi", r"\bRaison\b|\bpourquoi\b"), ("effet", r"Effet négatif"),
+    champs = (("qui", r"\b(Claude|oui de|décid|décision|accord d|accepté par|mainteneur|propriétaire" + ("|" + re.escape(PROP) if PROP else "") + ")"), ("pourquoi", r"\bRaison\b|\bpourquoi\b"), ("effet", r"Effet négatif"),
               ("signal", r"Signal"), ("porteurs", r"Porteurs?\b"), ("retour", r"(?<!de )\b(revenir|retour)\s*:|retour arrière"))
     manque = []
     for i in vneuves:
@@ -727,7 +737,7 @@ if E("AV"):
             if now - t > datetime.timedelta(hours=12):
                 vieux.append("%s (depuis le %s/%s %s:%s)" % (n, m[1], m[2], m[3], m[4]))
     if vieux:
-        dire("signal", "lot(s) en cours depuis plus de 12 h (constat : à vérifier avec Romain) : %s" % ", ".join(vieux))
+        dire("signal", "lot(s) en cours depuis plus de 12 h (constat : à vérifier avec %s) : %s" % (AVEC_PROP, ", ".join(vieux)))
     lots = E("LOTS_DIR")
     pieces = sorted(f for f in touches if (lots and f.startswith(lots + "/") and f.endswith(".md")) or os.path.basename(f).startswith("page-de-decision"))
     nonrelues = [f for f in pieces if not any(f in fs and re.search(r"\b(relu|relue|relecture|contre-vérif)", m, re.I) for _, m, fs in commits)]
@@ -746,11 +756,11 @@ observer(){
   { mkdir -p "$d" && printf '%s\tobservation\t%s\t%s\t\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "$3" \
       "$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)" >> "$d/gardes.tsv"; } 2>/dev/null || true
 }
-# contrôle toléré (décision de Romain du 08/12/2026, « tolérer » : contrôles de forme du lot AR jamais discutés pour les
+# contrôle toléré (décision de l'auteur des outils du 08/12/2026, « tolérer » : contrôles de forme du lot AR jamais discutés pour les
 # dépôts suivis, migrés par le kit commun) : « ! » sans échec, déclenchement écrit au journal (mode observation, verdict 1,
 # raison « toléré » ; les compter : awk -F'\t' '$2=="observation" && $6=="toléré"' sur le journal) ;
 # FORME_STRICTE=1 dans passation.conf (le harnais) garde le refus
-TOL_TXT=" — toléré (décision de Romain du 08/12/2026 : migration par le kit commun ; FORME_STRICTE=1 le refuse)"
+TOL_TXT=" — toléré (décision de l'auteur des outils du 08/12/2026 : migration par le kit commun ; FORME_STRICTE=1 le refuse)"
 tolere(){                       # $1 nom du contrôle au journal, $2 message, $3 raison de la tolérance (défaut : TOL_TXT)
   if [ "${FORME_STRICTE:-}" = 1 ]; then echec "$2"; else echo "! $2${3:-$TOL_TXT}"; observer "$1" 1 "toléré"; fi
 }
@@ -1582,7 +1592,7 @@ while IFS= read -r F; do
 done
 # forme du dépôt (16/11/2026 ; forme fixée par les skills, chaque refus dit le geste de la mise en conformité, faite à la
 # reprise) : registre exigé, feuille de route versée au registre ; contexte dans dev/, nommant l'étiquette par le motif
-# des skills ; outils dans dev/outils/ ou outils/. Depuis le 08/12/2026 (décision de Romain : tolérer, la migration des
+# des skills ; outils dans dev/outils/ ou outils/. Depuis le 08/12/2026 (décision de l'auteur des outils : tolérer, la migration des
 # dépôts suivis passant par un kit commun), la clé OUTILS, le contexte hors de dev/ et un autre dossier d'outils se
 # signalent par « ! », sans échec
 RETIREES=$(grep -oE '^[[:space:]]*(FEUILLE|FEUILLE_TAG|OUTILS)=' passation.conf 2>/dev/null | tr -d ' \t=' | sort -u | tr '\n' ' ')
@@ -1597,7 +1607,7 @@ case "$OUTILS" in dev/outils|outils) ;;
 esac
 # aucun script suivi ne déplace une étiquette (16/11/2026 : « étiquette sans -f » de document-versionne) : gitw.sh refuse
 # le geste, mais un script qui tait son échec casserait sans bruit. Hors de tests/ et des copies de gitw.sh. Conception revue
-# le 16/11 (décision de Romain, « Revoir la conception », après l'arrêt des corrections d'une lecture ligne à ligne) : chaque
+# le 16/11 (décision de l'auteur des outils, « Revoir la conception », après l'arrêt des corrections d'une lecture ligne à ligne) : chaque
 # script se lit avec un vrai analyseur, shfmt pour le shell (arbre --to-json : un heredoc ou un calcul ne trompent plus la
 # lecture ; le corps d'un heredoc et le texte de -c donnés à un shell se relisent comme du code), ast de Python pour Python
 # (liste ["git", …], chaîne passée à os.system ou avec shell=True relue par shfmt). Un script illisible, ou shfmt absent :
@@ -1767,7 +1777,7 @@ if [ -z "$SF" ]; then printf '! scripts qui déplacent une étiquette : contrôl
 elif [ -n "$SCRIPTS_F" ]; then echec "script(s) qui déplacent une étiquette (tag -f ou --force, que gitw.sh refuse) : $SCRIPTS_F ; poser une étiquette neuve sans -f (supprimer puis recréer, ou le numéro suivant)"
 elif [ -z "$SF_NONLU" ]; then ok "aucun script suivi ne déplace une étiquette"; fi
 [ -n "$SF_NONLU" ] && printf '! scripts non lus par le contrôle des étiquettes déplacées (ce n'"'"'est pas un succès) : %s\n' "$SF_NONLU"
-# relevé des refus de tag -f (17/11/2026, décision de Romain du 16/11 « Livrer avec relevé ») : le détecteur ci-dessus devine dans
+# relevé des refus de tag -f (17/11/2026, décision de l'auteur des outils du 16/11 « Livrer avec relevé ») : le détecteur ci-dessus devine dans
 # le code, le journal des contrôles de ce Mac garde l'effet : chaque refus de tag -f par gitw.sh y laisse une ligne (raison
 # « tag -f », « refus » avant le 17/11). Ceux du projet depuis sa dernière étiquette se disent, quelle que soit la forme de
 # l'appel ; constat (décision 3 du lot IR : le journal vit sur la machine), jamais un succès s'il n'a pas pu être lu
@@ -1962,21 +1972,21 @@ print(" ".join(fautifs), end=" " if fautifs else "")
     else ok "$AVANCEMENT : statuts des lots conformes"; fi
     # forme des lignes (16/11/2026) : chaque ligne d'une table à identifiants du registre et de son archive a autant de
     # cellules que son en-tête (une barre verticale dans un texte s'écrit \|, sans quoi elle coupe la cellule ; bloquant du
-    # 16/11 au 08/12/2026, puis « ! » sans échec, décision de Romain : tolérer, migration par le kit commun)
+    # 16/11 au 08/12/2026, puis « ! » sans échec, décision de l'auteur des outils : tolérer, migration par le kit commun)
     L=$(colonnes_registre "$AVANCEMENT" ${A:+"$A"}); rc=$?
     if [ $rc -ne 0 ]; then echec "contrôle des colonnes du registre en erreur (python3, code $rc)"
     elif [ -n "$L" ]; then tolere "colonnes du registre" "ligne(s) du registre dont le nombre de cellules diffère de l'en-tête : $L (une barre verticale dans un texte s'écrit \\|)"
     else ok "$AVANCEMENT${A:+ et $A} : chaque ligne a les colonnes de son en-tête"; fi
-    # statut d'une ligne (16/11/2026, décision de Romain « Bloquant, avec migration ») : il commence par un mot que lit
+    # statut d'une ligne (16/11/2026, décision de l'auteur des outils « Bloquant, avec migration ») : il commence par un mot que lit
     # la vue d'avancement, ou contient « attente » ; l'archive garde sa règle des trois mots de clôture ; une ligne hors
     # règle se migre en ajoutant le mot en tête, le reste du texte inchangé ; « ! » sans échec depuis le 08/12/2026
-    # (décision de Romain : tolérer, migration par le kit commun)
+    # (décision de l'auteur des outils : tolérer, migration par le kit commun)
     L=$(statut_lignes "$AVANCEMENT"); rc=$?
     if [ $rc -ne 0 ]; then echec "contrôle du statut des lignes de $AVANCEMENT en erreur (python3, code $rc)"
     elif [ -n "$L" ]; then tolere "statut des lignes du registre" "statut de ligne hors des mots que lit la vue (ouvert, en cours, à …, veille, conditionnel, fait, livré, abandonné, fusionné, remplacé, décidé, clos, tranché, ou « attente » dans le texte) : $L — ajouter le mot en tête, sans toucher au reste"
     else ok "$AVANCEMENT : statut de chaque ligne lisible par la vue"; fi
-    # convention des Items (16/11/2026, décision de Romain, choix 2 : tous les projets à registre ; un écart d'un autre
-    # projet est une mise en conformité ; bloquante jusqu'au 08/12/2026, puis « ! » sans échec, décision de Romain :
+    # convention des Items (16/11/2026, décision de l'auteur des outils, choix 2 : tous les projets à registre ; un écart d'un autre
+    # projet est une mise en conformité ; bloquante jusqu'au 08/12/2026, puis « ! » sans échec, décision de l'auteur des outils :
     # tolérer, migration par le kit commun)
     S=$(registre items) || echec "contrôle de la convention des Items en erreur (python3)"; rendre "$S"
     # lignes closes restées au registre (règle « Une ligne ne disparaît jamais », 05/12/2026) : avec ARCHIVE_AVANCEMENT,
@@ -2247,16 +2257,16 @@ PY
 }
 # commit étiqueté (16/11/2026 ; bloquant, commits étiquetés datés depuis ETIQUETTE_REL_DEPUIS ; toléré pour une étiquette posée avant ETIQUETTE_REL_TOLERE) : une contre-vérification si et seulement
 # si une relecture compte des bloquants ou des « à corriger » ; une majeure (vN.0 ou vN.0.0) relue « complète Opus » ; aucune relecture
-# « auteur », niveau retiré du barème (décision de Romain du 09/12/2026 : un vérificateur indépendant en contexte neuf) ;
+# « auteur », niveau retiré du barème (décision de l'auteur des outils du 09/12/2026 : un vérificateur indépendant en contexte neuf) ;
 # un intervalle qui touche une interface livrée (.html, .css, .js hors de dev/ et tests/) jamais relu « auteur » ; ces deux
 # dernières règles, « auteur » hors interface et interface relue au moins « ciblée Opus », pour une étiquette posée à partir de
 # ETIQUETTE_BAREME_OPUS seulement (avant, elles n'existaient pas : rien dit)
 ETIQUETTE_REL_DEPUIS=1794826800 # 16/11/2026 12:00 heure de Paris
-# étiquette posée avant la publication de ce contrôle aux dépôts suivis (08/12/2026 16:42 heure de Paris, décision de Romain du
+# étiquette posée avant la publication de ce contrôle aux dépôts suivis (08/12/2026 16:42 heure de Paris, décision de l'auteur des outils du
 # 08/12 à 22:56, « Tolérer avant le 08/12 16h42 ») : un écart se signale par tolere() (« ! », journal), une étiquette posée ne se
 # reprenant pas ; après, échec ; FORME_STRICTE=1 refuse aussi les plus anciennes (le harnais)
 ETIQUETTE_REL_TOLERE=1796744520 # 08/12/2026 16:42 heure de Paris
-ETIQUETTE_BAREME_OPUS=1796796300 # 09/12/2026 07:05 heure de Paris : décision de Romain, « aligner » (barème sans « auteur »)
+ETIQUETTE_BAREME_OPUS=1796796300 # 09/12/2026 07:05 heure de Paris : décision de l'auteur des outils, « aligner » (barème sans « auteur »)
 posee(){                        # $1 étiquette, $2 date de son commit : date de pose de l'étiquette (borne ETIQUETTE_REL_TOLERE) ;
                                 #   l'étiquette à poser (--etiquette) : maintenant ; une annotée : sa création ; une légère, sans
                                 #   date de création : celle de son commit (limite)
@@ -2340,7 +2350,7 @@ for T in $ETIQ; do
     P=$(posee "$T" "$D"); AP=""; [ "$P" -ge "$ETIQUETTE_REL_TOLERE" ] && AP=1; AN=""; [ "$P" -ge "$ETIQUETTE_BAREME_OPUS" ] && AN=1
     if ! C=$(releve_ecarts "$B" "$T" "$FT" "$AVT" "$AN"); then echec "$T : contrôle de la relecture en erreur (python3)"
     elif [ -z "$C" ]; then ok "$T : relecture et contre-vérification conformes au barème"
-    elif [ -z "$AP" ]; then tolere "barème et contre-vérification d'une étiquette posée avant le 08/12/2026 16:42" "$T : $C (barème et contre-vérification de passation)" " — toléré (décision de Romain du 08/12/2026 : étiquette posée avant la publication de ce contrôle, le 08/12/2026 à 16:42 ; FORME_STRICTE=1 la refuse)"
+    elif [ -z "$AP" ]; then tolere "barème et contre-vérification d'une étiquette posée avant le 08/12/2026 16:42" "$T : $C (barème et contre-vérification de passation)" " — toléré (décision de l'auteur des outils du 08/12/2026 : étiquette posée avant la publication de ce contrôle, le 08/12/2026 à 16:42 ; FORME_STRICTE=1 la refuse)"
     else echec "$T : $C (barème et contre-vérification de passation)"; fi
   fi
 done
@@ -2394,7 +2404,7 @@ if [ -n "$AVANCEMENT" ] && [ -f "$AVANCEMENT" ]; then
 fi
 # chaque étiquette suit la précédente (bloquant ; ETIQUETTE_SAUTS : exceptions nommées) ; trois niveaux depuis le 27/11/2026
 # (document-versionne § 2 : une majeure remet la mineure à zéro, une mineure le correctif ; un correctif nul ne s'écrit pas,
-# mais vX.Y.0 et vX.0.0 restent admis : séries déjà posées ainsi, par exemple blnt-opt) :
+# mais vX.Y.0 et vX.0.0 restent admis : séries déjà posées ainsi dans des dépôts suivis) :
 # vX.Y.(Z+1) après vX.Y.Z (vX.Y vaut vX.Y.0), vX.(Y+1)[.0] après vX.Y.Z, v(X+1).0[.0] après vX.Y.Z
 PREFS_NUM=""; for L in $LIVRABLES; do PREFS_NUM="$PREFS_NUM ${L%%:*}"; done
 [ -n "$DOCS" ] && case " $PREFS_NUM " in *" v "*) ;; *) PREFS_NUM="$PREFS_NUM v";; esac
@@ -2414,7 +2424,7 @@ done
 # dépôts distants déclarés (bloquant, 16/11/2026) : un dépôt distant voulu se nomme dans DEPOTS_DISTANTS ; tout autre peut
 # recevoir le travail d'une session sans que rien ne le dise. origin non déclaré dont chaque adresse, de lecture et
 # d'envoi, est sur GitHub (https://github.com/…, git@github.com:…, ssh://git@github.com/…) : toléré (tolere(), décision
-# de Romain du 08/12/2026)
+# de l'auteur des outils du 08/12/2026)
 origin_github(){
   local u n=0
   while IFS= read -r u; do [ -n "$u" ] || continue; n=$((n + 1))
@@ -2515,7 +2525,7 @@ if [ -n "$CANDIDAT" ]; then
     S=$(CANDIDAT="$CANDIDAT" PI="$PI" LIVRABLES="$LIVRABLES" AV="$AVANCEMENT" AR="$ARCHIVE_AVANCEMENT" LOTS_DIR="${LOTS%/}" \
         AJOUT_SEUL="$AJOUT_SEUL" REECRITURES="$REECRITURES" CHANGELOG_HORS="$CHANGELOG_HORS" ENTRETIEN="$ENTRETIEN" \
         REGLES_FICHIERS="$REGLES_FICHIERS" PORTEURS="$PORTEURS" ARCHITECTURE="$ARCHITECTURE" COMPOSANTS="$COMPOSANTS" \
-        GITCMD="$GIT" intervalle); rc=$?
+        PROPRIETAIRE="${PROPRIETAIRE:-}" GITCMD="$GIT" intervalle); rc=$?
     [ $rc -eq 0 ] || echec "contrôles de l'intervalle depuis $PI en erreur (python3, code $rc)"
     rendre "$S"
   fi
@@ -2590,6 +2600,7 @@ exit 0
 # ETIQUETTE_SAUTS=""             (ex. "v3.0" : étiquettes admises hors de la suite vX.Y → vX.Y+1 ou vX+1.0)
 # NOMS_SECRETS_PERMIS=""         (ex. ".npmrc" : fichiers suivis à dessein malgré un nom de secret, lus par le hook de commit ; exception nommée, fichier par fichier)
 # DEPOTS_DISTANTS=""             (ex. "origin" : dépôts distants voulus ; tout autre fait échouer chaque passe, origin sur GitHub excepté : « ! »)
+# PROPRIETAIRE=""                (ex. le prénom du propriétaire : nommé dans les messages et reconnu dans le champ « qui » des lignes V ; vide : « le propriétaire »)
 # FORME_STRICTE=""               (ex. "1" : les contrôles de forme tolérés le 08/12/2026 refusent, au lieu de « ! »)
 # AJOUT_SEUL=""  REECRITURES=""  (ex. "references/historique.md", "v2.4" : fichiers en ajout seul ; étiquettes à réécriture décidée)
 # CHANGELOG_HORS=""              (ex. "data/" : chemins hors du livré pour l'entrée due quand un chemin bouge)

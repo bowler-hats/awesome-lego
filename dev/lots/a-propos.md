@@ -2,21 +2,21 @@
 
 *Maintainer's working notes, in French: brief of the about page redesign (demande #61) and of the previews per commit (demande #62).*
 
-Lignes : AL-84 et AL-85 de `dev/registre.md`. Ouvert le 28/11/2026 à 04 h 08 (demande vocale de Romain : la page « fait trop IA généré », dans le fond comme dans la forme). Type : mineur (#61), aucun numéro (#62). Relecture : Opus en contexte neuf.
+Lignes : AL-84 et AL-85 de `dev/registre.md`. Ouvert le 28/11/2026 à 04 h 08 (demande vocale du mainteneur : la page « fait trop IA généré », dans le fond comme dans la forme). Type : mineur (#61), aucun numéro (#62). Relecture : Opus en contexte neuf.
 
 ## Constat de départ (v4.10 en ligne)
 
 - Toutes les informations y sont, mais la page est tassée, trop dense : chaque bloc dans une carte de même poids (quatre tuiles de chiffres, cinq cartes d'étapes reliées par des flèches, quatre cartes de rythme, trois jauges, quatre cartes de participation), barres jaunes sur chaque titre, étiquettes en majuscules à chasse fixe. Texte : redites (« le mainteneur accepte chaque correction » trois fois), formules toutes faites, énumération des onze catégories.
-- Skill de création employée : `frontend-design` (ajoutée par Romain le 28/11).
+- Skill de création employée : `frontend-design` (ajoutée par le mainteneur le 28/11).
 
-## Historique des versions comparées par Romain (28/11, vocal de 05 h 00 à 05 h 50)
+## Historique des versions comparées par le mainteneur (28/11, vocal de 05 h 00 à 05 h 50)
 
 - **Publiée** : v4.10.
 - **Retouche 1** (ec11f33) : plus de cartes, chiffres dans la phrase d'ouverture, tableau quand / par qui / quoi, plaque d'un tenon par ressource. Gardée en artefact : https://claude.ai/artifact/7iyeehCCmA4fUFGeTguyMt.
 - **Retouche 2** (975b03a) : corrections de la relecture Opus (liens de « Participer » hors du clavier, pastilles fausses, faits imprécis).
 - **Synthèse**, en deux variantes à comparer : A (d908d82, brique à côté de l'ouverture) et B (a5e8814, les quatre rectangles de chiffres de l'accueil à côté de l'ouverture, « Pourquoi 3001 » en section à part, phrase d'ouverture sans chiffres pour ne pas les redire) ; reprises après la relecture Opus : A en 21c23c7, B en e8be8a0.
 
-## Décisions de Romain (28/11/2026, vocal)
+## Décisions du mainteneur (28/11/2026, vocal)
 
 - Les deux retouches desserrent bien la page ; l'en-tête de la retouche 1 est préféré (chiffres en gras dans la phrase, ligne « Gratuit, sans publicité ni lien d'affiliation » à part). Brique ou quatre rectangles : pas d'avis arrêté, « tu me fais les 2 versions ».
 - Date « Données du … » dans la police de l'accueil (oubli de la retouche 1 : rétablie, règle partagée avec `.hero .fresh`).
@@ -31,7 +31,7 @@ Lignes : AL-84 et AL-85 de `dev/registre.md`. Ouvert le 28/11/2026 à 04 h 08 (d
 - **Aperçus par commit** (#62) : chaque commit d'une demande qui change le site garde son aperçu ; pas d'aperçu pour un commit qui ne change pas le site construit (notes, scripts, tests) ; dix au plus par demande, garde-fou qui ne devrait pas jouer ; supprimés à la fermeture comme aujourd'hui.
 - Suite : le même audit pour l'annuaire et l'Observatoire (AL-86), avec la même règle du petit écran.
 
-## Choix de Romain (28/11/2026, vocal de 08 h 50 à 09 h 13, devant les aperçus côte à côte)
+## Choix du mainteneur (28/11/2026, vocal de 08 h 50 à 09 h 13, devant les aperçus côte à côte)
 
 - Variante **A** gardée (la brique et les chiffres en gras dans la phrase d'ouverture) ; B retirée.
 - Les **40 pays et 25 langues en gras** aussi dans la phrase d'ouverture.
@@ -40,34 +40,34 @@ Lignes : AL-84 et AL-85 de `dev/registre.md`. Ouvert le 28/11/2026 à 04 h 08 (d
 - **Fond de carte du tableau et de la plaque en thème sombre seulement** : sur fond clair, ils se lisaient bien sans ; en sombre, la page sans bloc était presque noire. Fait par une couleur `light-dark()` et une ombre autour du bloc, pour que rien ne bouge d'un thème à l'autre.
 - **Cinq étapes** : les cinq points numérotés « ne servent pas à grand-chose » ; deux versions à comparer : la version 1 (c5c30f4), une pile qui gagne une brique à chaque étape (une sous l'autre sur téléphone), et la version 2 (1684e26), sans rangée d'étapes, le paragraphe racontant le chemin d'une fiche (comme la retouche 1).
 
-## Choix de Romain (28/11/2026, vocal de 09 h 40 à 09 h 57)
+## Choix du mainteneur (28/11/2026, vocal de 09 h 40 à 09 h 57)
 
 - **Cinq étapes** : seule la rangée change entre les versions 1 et 2 ; le fond du problème, le bloc « Comment est fait l'annuaire » redit en partie le tableau. Il est **remplacé** : soit une seule phrase (964b5db), soit un **schéma en briques**, simple et exact, avec d'autres pièces que la 2×4, et au plus une ligne de texte qui dit autre chose (4bc86ba). Le tableau reste à part.
 - Schéma fait : quatre petites constructions dans la projection de la brique 3001 du pied de page (`way()` de `scripts/build.py`, proportions réelles : tenon 4.8 × 1.7 mm, brique 9.6 mm, plaque et tuile 3.2 mm) : pièces en vrac (chercher), une brique sur trois plaques (lire à la source, 1 à 3 sources), la brique posée sur la plaque de sa catégorie (écrire la fiche), trois tuiles imprimées site, liste, flux (construire) ; tenons cachés sous une pièce non dessinés, un seul tenon en symbole (poids). La vérification « à chaque changement » reste au tableau, pour ne pas la redire.
 - **Légende « un tenon par ressource » retirée** (évidente), et « longueurs proportionnelles » du téléphone avec elle, de même nature.
 - **Phrase « L'annuaire renvoie aux listes… » déplacée** sous la plaque, au-dessus des trois blocs chiffrés.
-- Passe sur le texte qui ne sert à rien : les deux légendes ci-dessus et l'ancien paragraphe de méthode ; signalé à Romain, non coupé : la phrase déplacée redit en partie les trois blocs qu'elle annonce.
+- Passe sur le texte qui ne sert à rien : les deux légendes ci-dessus et l'ancien paragraphe de méthode ; signalé au mainteneur, non coupé : la phrase déplacée redit en partie les trois blocs qu'elle annonce.
 
-## Choix de Romain (28/11/2026, 10 h 29 à 16 h 45)
+## Choix du mainteneur (28/11/2026, 10 h 29 à 16 h 45)
 
 - Phrase de la sélection **retirée** (elle redisait les trois blocs).
-- Constat de Romain : trop de points d'appel en haut (blanc autour du titre, brique 3001, quatre constructions en quatre couleurs). Pistes proposées : 1, pièces neutres et la fiche seule en couleur, suivie d'étape en étape ; 2, brique 3001 réduite (340 à 200 px) ; 3, garder la phrase. Romain demande l'aperçu de 1 + 2 (faf2b37).
+- Constat du mainteneur : trop de points d'appel en haut (blanc autour du titre, brique 3001, quatre constructions en quatre couleurs). Pistes proposées : 1, pièces neutres et la fiche seule en couleur, suivie d'étape en étape ; 2, brique 3001 réduite (340 à 200 px) ; 3, garder la phrase. Le mainteneur demande l'aperçu de 1 + 2 (faf2b37).
 - « Construire » ne doit pas être des tuiles à visuels informatiques : la dernière étape devient une construction de neuf pièces sur la plaque, la fiche dans la première rangée, une tuile au sommet.
 - Participer : liens posés sur la carte du thème sombre comme le tableau, agencement en deux colonnes gardé ; rangées alignées au passage (`align-content:start`, une rangée se décalait quand la voisine était plus haute).
 - Reste ouvert : le jaune de la fiche est aussi celui de « mises en avant » sur la plaque.
 
-## Choix de Romain (28/11/2026, 17 h 19)
+## Choix du mainteneur (28/11/2026, 17 h 19)
 
 - Couleurs du schéma : celles de la plaque, avec un sens dans le chemin : gris (listée sans rang) pour les pièces trouvées, la fiche comprise ; bleu (classée) une fois lue ; sur la plaque de sa catégorie, à côté d'une grise et de la mise en avant jaune ; le modèle construit, gris et bleu en bas, la jaune au sommet. Blanc pour ce qui porte les fiches (sources, plaques de base). Tuile du sommet retirée (fd8e3b4).
-- « Pourquoi 3001 » à essayer en relief dans les deux thèmes (carte bordée, dans sa colonne, 6d0f570) et/ou ailleurs : section à part avant les licences, sur la même carte, l'ouverture réduite au titre et à sa phrase (b29c639). Romain note que cela se rapproche de la version initiale de la page.
+- « Pourquoi 3001 » à essayer en relief dans les deux thèmes (carte bordée, dans sa colonne, 6d0f570) et/ou ailleurs : section à part avant les licences, sur la même carte, l'ouverture réduite au titre et à sa phrase (b29c639). Le mainteneur note que cela se rapproche de la version initiale de la page.
 
-## Choix de Romain (28/11/2026, 20 h 06)
+## Choix du mainteneur (28/11/2026, 20 h 06)
 
 - Briques du schéma un peu plus petites (76 % de la colonne).
 - Plaque : des briques vues de dessus, de tailles courantes (1×1 à 2×8, dans les deux sens), toujours un tenon par ressource et la part de chaque groupe exacte (`plate_bricks()`, testé : couverture exacte, jamais deux groupes dans une brique) ; un seul motif de tenons par-dessus, un chemin par groupe (poids : 2.6 ko de plus par page, budget relevé).
 - Sur b29c639, « Pourquoi 3001 » perd le relief en thème clair : carte de nuit seulement, comme le tableau.
 
-## Choix de Romain (28/11/2026, 21 h 39)
+## Choix du mainteneur (28/11/2026, 21 h 39)
 
 - Plaque en briques de tailles variées : retirée, la plaque de tenons revient (budget et test d'avant).
 - Schéma en thème sombre : traits foncés comme en clair (`--ink`, le fond de nuit), couleurs pleines, pièces blanches en gris très clair ; il passait mal avec des traits clairs sur des faces sombres.
