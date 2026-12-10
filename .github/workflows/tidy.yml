@@ -51,6 +51,7 @@ jobs:
     permissions:
       contents: write   # the only job that can write; it runs no script of the repository and checks the patch before applying it
       pull-requests: write
+    environment: main-only   # its secret is readable only from main (MAINTENANCE.md, Maintainer's tasks, Secrets)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,11 +105,11 @@ jobs:
           permission-pull-requests: write
       - name: Open or update the pull request
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token || secrets.DATA_FIXES_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          OWN_TOKEN: ${{ steps.app.outputs.token != '' || secrets.DATA_FIXES_TOKEN != '' }}
+          OWN_TOKEN: ${{ steps.app.outputs.token != '' }}
         run: |
-          [ "$OWN_TOKEN" = "true" ] || echo "::warning::No app or personal token: the checks of the pull request wait for Approve and run workflows"
+          [ "$OWN_TOKEN" = "true" ] || echo "::warning::No app token: the checks of the pull request wait for Approve and run workflows"
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B auto/tidy
           git add scripts tests media

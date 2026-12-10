@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 30   # lychee, the Globalping readings with a 90-second pause, the dead pages: 4 to 9 minutes measured
     permissions:
       issues: write
+    environment: main-only   # its secret is readable only from main (MAINTENANCE.md, Maintainer's tasks, Secrets)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

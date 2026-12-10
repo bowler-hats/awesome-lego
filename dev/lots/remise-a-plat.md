@@ -47,6 +47,6 @@ Une demande par lot, sur la branche de la session, recréée depuis `main` aprè
 3. Fuzzing et Scorecard relancés à la main passent ; Scorecard publie encore ses résultats pour le badge.
 
 ### environnement (0.5)
-1. Les jobs qui lisent un secret hors demande (`fixes/open`, `tidy/tidy`, `links/links`) déclarent un environnement limité à `main` ; `DATA_FIXES_TOKEN` (jeton personnel en contournement) n'est plus lu.
+1. Les jobs qui lisent un secret hors demande (`fixes/open`, `tidy/open` (`tidy/tidy` avant b1-jobs), `links/links`) déclarent un environnement limité à `main` ; `DATA_FIXES_TOKEN` (jeton personnel en contournement) n'est plus lu.
 2. Aucun job lancé par une demande ne déclare l'environnement.
-3. Demande ouverte, Check vert, non fusionnée avant le geste du mainteneur (environnement créé, secrets recréés à leur source).
+3. Demande ouverte, Check vert, non fusionnée avant le geste du mainteneur (environnement `main-only` créé, limité à la branche `main` ; secrets recréés à leur source dans l'environnement ; les trois secrets du dépôt supprimés et le jeton personnel révoqué) ; après la fusion, Links et Tidy lancés à la main sur `main` passent.

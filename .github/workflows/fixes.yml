@@ -53,6 +53,7 @@ jobs:
     permissions:
       contents: write   # the only job that can write; it runs no script of the repository, reads no other site, and checks the patch before applying it
       pull-requests: write
+    environment: main-only   # its secret is readable only from main (MAINTENANCE.md, Maintainer's tasks, Secrets)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,8 +101,8 @@ jobs:
           printf "kind: patch\nbody: '%s'\ntime: %s\n" "Data fixes: addresses moved for good and past event dates removed, as listed in the pull request Data fixes." \
             "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ".changes/unreleased/data-fixes-$(date -u +%Y-%m-%d-%H%M).yaml"
       # A pull request opened with the token of Actions waits for "Approve and run workflows" before its checks.
-      # A GitHub App token (client ID in the variable DATA_FIXES_APP_ID, private key in the secret DATA_FIXES_APP_KEY)
-      # or a personal token (secret DATA_FIXES_TOKEN) lets Check and Render start on their own.
+      # A GitHub App token (client ID in the variable DATA_FIXES_APP_ID, private key in the secret DATA_FIXES_APP_KEY,
+      # held by the environment main-only) lets Check and Render start on their own.
       - id: app
         if: vars.DATA_FIXES_APP_ID != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -112,11 +113,11 @@ jobs:
           permission-pull-requests: write
       - name: Open or update the pull request
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token || secrets.DATA_FIXES_TOKEN || secrets.GITHUB_TOKEN }}
-          OWN_TOKEN: ${{ steps.app.outputs.token != '' || secrets.DATA_FIXES_TOKEN != '' }}
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.GITHUB_TOKEN }}
+          OWN_TOKEN: ${{ steps.app.outputs.token != '' }}
           GH_REPO: ${{ github.repository }}
         run: |
-          [ "$OWN_TOKEN" = "true" ] || echo "::warning::No app or personal token: the checks of the pull request wait for Approve and run workflows"
+          [ "$OWN_TOKEN" = "true" ] || echo "::warning::No app token: the checks of the pull request wait for Approve and run workflows"
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B auto/data-fixes
           git add data .changes
