@@ -573,7 +573,7 @@ def obs(controle, verdict, raison=""):     # raison préfixée de l'étiquette :
 def show(rev, chemin):
     c, t = git("show", "%s:%s" % (rev, chemin))
     return t if c == 0 else None
-def entrees(texte, pref):                  # entrées « ## <préfixe>X.Y » ou « - **<préfixe>X.Y » ; synthèses « # » exclues
+def entrees(texte, pref):                  # entrées « ## <préfixe>X.Y[.Z] » ou « - **<préfixe>X.Y » ; synthèses « # » exclues
     debut = re.compile(r"^(?:## |- \*\*)" + re.escape(pref) + r"(\d+\.\d+(?:\.\d+)?)\b")
     blocs, cle, lignes = {}, None, []
     for l in (texte or "").splitlines():
@@ -609,13 +609,31 @@ for liv in motifs("LIVRABLES"):
     base = os.path.dirname(journal)
     eh, ep = entrees(show("HEAD", journal), pref), entrees(show(PI, journal), pref)
     entree = eh.get(CAND[len(pref):])
-    if entree is not None and not re.match(r"## %s — \S" % re.escape(CAND), entree):   # entrée neuve (16/11/2026) : forme de passation ; les anciennes restent lues
-        dire("ko", "%s : entrée %s écrite « %s » : une entrée neuve s'écrit « ## %s — <date> » (forme de passation, document-versionne § 2)" % (journal, CAND, entree.splitlines()[0][:40], CAND))
+    # titre d'une entrée neuve (16/11/2026) : « ## <étiquette> (AAAA-MM-JJ) », forme de changie (règle 7 des dépôts,
+    # document-versionne § 2, 10/12/2026) ; l'ancienne « ## <étiquette> — <texte> » (une date le plus souvent) tolérée pendant
+    # la transition (« ! », journal « toléré »), refusée sous FORME_STRICTE=1 ; les entrées déjà étiquetées restent lues.
+    # Journal : la ligne « obs » est écrite telle quelle, sans obs(), qui préfixerait l'étiquette : rendre() la passe à
+    # observer() avec la raison « toléré » seule, comme tolere() du shell et la convention des Items (compte : $6=="toléré")
+    if entree is not None:
+        t = entree.splitlines()[0].rstrip()
+        m = re.fullmatch(r"## %s \((\d{4}-\d{2}-\d{2})\)" % re.escape(CAND), t, re.ASCII)
+        try:
+            datee = bool(m) and bool(datetime.date.fromisoformat(m.group(1)))
+        except ValueError:
+            datee = False
+        forme = "« ## %s (AAAA-MM-JJ) » (règle 7 des dépôts, document-versionne § 2)" % CAND
+        if datee:
+            pass
+        elif re.match(r"## %s — \S" % re.escape(CAND), t) and E("FS") != "1":
+            dire("signal", "%s : entrée %s écrite « %s », forme ancienne : une entrée neuve s'écrit %s — toléré (transition du 10/12/2026 ; FORME_STRICTE=1 le refuse)" % (journal, CAND, t[:40], forme))
+            print("obs\tchangelog forme ancienne\t1\ttoléré")
+        else:
+            dire("ko", "%s : entrée %s écrite « %s » : une entrée neuve s'écrit %s" % (journal, CAND, t[:40], forme))
     hors = ["dev/", "_to_delete/", "Claude outputs/"] + motifs("CHANGELOG_HORS")
     bouges = [(c[0][0], c[1]) for c in changes if c[0][:1] in ("D", "R") and (not base or c[1].startswith(base + "/"))
               and not any(c[1].startswith(h) for h in hors) and not c[1].endswith(".gitkeep")]
     if entree is None:
-        dire("note", "%s : entrée %s absente ou illisible (forme « ## %sX.Y — <date> » attendue ; « - **%sX.Y », forme ancienne, reste lue) : chemins retirés ou renommés non contrôlés, ce n'est pas un succès" % (journal, CAND, pref, pref))
+        dire("note", "%s : entrée %s absente ou illisible (forme « ## %sX.Y.Z (AAAA-MM-JJ) » attendue ; « ## %sX.Y — <texte> » et « - **%sX.Y », formes anciennes, restent lues) : chemins retirés ou renommés non contrôlés, ce n'est pas un succès" % (journal, CAND, pref, pref, pref))
     else:
         sans = [f for _, f in bouges if not (f in entree or os.path.basename(f) in entree
                 or (len(os.path.splitext(os.path.basename(f))[0]) >= 4 and os.path.splitext(os.path.basename(f))[0] in entree))]
@@ -2525,7 +2543,7 @@ if [ -n "$CANDIDAT" ]; then
     S=$(CANDIDAT="$CANDIDAT" PI="$PI" LIVRABLES="$LIVRABLES" AV="$AVANCEMENT" AR="$ARCHIVE_AVANCEMENT" LOTS_DIR="${LOTS%/}" \
         AJOUT_SEUL="$AJOUT_SEUL" REECRITURES="$REECRITURES" CHANGELOG_HORS="$CHANGELOG_HORS" ENTRETIEN="$ENTRETIEN" \
         REGLES_FICHIERS="$REGLES_FICHIERS" PORTEURS="$PORTEURS" ARCHITECTURE="$ARCHITECTURE" COMPOSANTS="$COMPOSANTS" \
-        PROPRIETAIRE="${PROPRIETAIRE:-}" GITCMD="$GIT" intervalle); rc=$?
+        PROPRIETAIRE="${PROPRIETAIRE:-}" FS="${FORME_STRICTE:-}" GITCMD="$GIT" intervalle); rc=$?
     [ $rc -eq 0 ] || echec "contrôles de l'intervalle depuis $PI en erreur (python3, code $rc)"
     rendre "$S"
   fi
