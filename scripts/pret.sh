@@ -117,7 +117,11 @@ while :; do
       sleep 10
     done
   fi
-  until [ "$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '[.check_runs[] | select(.status != "completed")] | length')" = 0 ]; do
+  # every check completed, and the newest `check` started after the newest `tests`: a run cancelled by the next one (a
+  # push, then the switch to ready, on the same head) still runs its `check`, which fails, before the next run's exists
+  until [ "$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '.check_runs as $r
+    | ([$r[] | select(.name == "check") | .started_at] | max) as $c | ([$r[] | select(.name == "tests") | .started_at] | max) as $t
+    | ([$r[] | select(.status != "completed")] | length) == 0 and ($t == null or ($c != null and $c >= $t))')" = true ]; do
     [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "checks still running after an hour" >&2; exit 1; }
     sleep 15
   done

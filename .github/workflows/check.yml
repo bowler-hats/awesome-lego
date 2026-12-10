@@ -4,15 +4,23 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]   # ready: the number is then required (scripts/pret.sh)
   push:
     branches: [main]
-permissions:
-  contents: read
+permissions: {}
 concurrency:
   group: check-${{ github.event_name == 'pull_request' && github.ref || github.sha }}   # one group per pull request; on main, one per push
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # a new push to a pull request makes the previous run useless; main keeps every run
 jobs:
-  check:
+  # The organization's common check (gitleaks on the whole history, actionlint, zizmor without ignores), at a pinned
+  # commit of bowler-hats/.github that Renovate advances; its tools and settings are read from that commit, never from here.
+  common:
+    uses: bowler-hats/.github/.github/workflows/common-check.yml@fd0e8bb7640345f1d6fbb23e7974be505375e340 # v0.3.0
+    permissions:
+      contents: read
+  # This repository's own checks, the number of a pull request included.
+  tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5   # about 35 seconds, a few minutes at most with cold caches
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,3 +64,16 @@ jobs:
         run: python3 scripts/hygiene.py   # after the build: the weight budgets read site/
       - name: awesome-lint
         run: npx --no-install awesome-lint README.md
+  # The job the organization's rulesets require: it passes only when every job it needs passed (a skipped or cancelled
+  # one fails it, where a skipped required check would count as passed).
+  check:
+    needs: [common, tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job it needs passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length > 0 and all(. == "success")' <<<"$RESULTS"
