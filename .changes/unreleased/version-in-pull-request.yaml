@@ -1,3 +1,0 @@
-kind: patch
-body: 'Versions: numbered X.Y.Z and written in the pull request before its merge, checked by Check against its fragments, so main never holds a change without its number. About page: says how a change is checked and merged.'
-time: 2026-12-10T07:51:15.821722823Z
