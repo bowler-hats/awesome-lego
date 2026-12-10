@@ -1,6 +1,7 @@
 name: Check
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]   # ready: the number is then required (scripts/pret.sh)
   push:
     branches: [main]
 permissions:
@@ -16,7 +17,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2   # on a pull request, the merge commit and its parents: HEAD^1 is the branch it merges into
+          fetch-depth: 0   # on a pull request, HEAD is its merge with the branch it merges into (HEAD^1); the history gives the
+          # fragments its commits added, which its numbering removed (scripts/changes.py, a few MB)
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
@@ -32,22 +34,23 @@ jobs:
         run: |
           python3 -m pip install --quiet --require-hashes --only-binary=:all: -r tests/requirements-check.txt
           reuse lint
-      # a pull request leaves VERSION, CHANGELOG.md sections and the generated files to Version, which writes them on main
-      - name: Fragments of changes/ (and, on a pull request, the files left to the Version workflow)
+      # a ready pull request carries its number, written by scripts/pret.sh: replayed here from the branch it merges into
+      - name: Fragments of .changes/ and, on a pull request, the number its fragments give
         env:
-          KIND: ${{ github.event_name != 'pull_request' && 'main' || 'other' }}
+          KIND: ${{ github.event_name != 'pull_request' && 'main' || github.event.pull_request.draft && 'draft' || 'ready' }}
           BRANCH: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}   # a fork names its branches as it likes
         run: |
           case "$KIND" in
-            other) python3 scripts/changes.py check --base HEAD^1 --branch "$BRANCH"; echo "MODE=--pull-request" >> "$GITHUB_ENV" ;;
+            draft) python3 scripts/changes.py check --base HEAD^1 --draft; echo "MODE=--draft" >> "$GITHUB_ENV" ;;
+            ready) python3 scripts/changes.py check --base HEAD^1 ;;
             *) python3 scripts/changes.py check ;;
           esac
-      - name: Validate data and check that generated files are up to date (left to Version on a pull request)
+      - name: Validate data and check that generated files are up to date (a warning on a draft)
         run: python3 scripts/build.py --check ${MODE:+"$MODE"}
       - name: Unit tests (validation, pages)
         run: python3 -m unittest discover -s tests
       - name: Build the generated files and the site
-        run: python3 scripts/build.py   # README.md as this pull request makes it, for awesome-lint (Version commits it after the merge)
+        run: python3 scripts/build.py   # README.md as this pull request makes it, for awesome-lint
       - name: Mechanical guards (dead code, unread strings and fields, workflows, weight budgets)
         run: python3 scripts/hygiene.py   # after the build: the weight budgets read site/
       - name: awesome-lint

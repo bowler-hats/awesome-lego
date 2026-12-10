@@ -29,7 +29,11 @@ Usage:
       the next version written: a patch fragment added first when what the website serves changed since REF without
       a fragment that gives a number (a dependency Renovate raised, a file Tidy rebuilt), then changie batch and merge,
       VERSION; prints version=X.Y.Z, or nothing and changes nothing when nothing gives a number. Run by scripts/pret.sh
-      on the branch brought up to date with main, and by previews.py on each pull request merged with main.
+      on the branch brought up to date with main, and by previews.py on each pull request merged with main; a tree
+      numbered already against REF stays as it is.
+  python3 scripts/changes.py unnumber --base REF
+      VERSION, CHANGELOG.md and .changes/ as on REF, the fragments the branch added put back: its number taken back
+      before main is merged into it (scripts/pret.sh).
 
 A version is MAJOR.MINOR.PATCH (4.16.0, 4.16.1, 5.0.0); the earlier tags vX.Y keep their names and their sections.
 """
@@ -180,6 +184,8 @@ def changie(*args, cwd=ROOT):
 
 def number(root, base=None, date=None):
     """Writes the next version in the tree root (VERSION, CHANGELOG.md, .changes/): the new version, or None."""
+    if base and (root / "VERSION").read_text(encoding="utf-8").strip() != git("show", f"{base}:VERSION", cwd=root).strip():
+        return (root / "VERSION").read_text(encoding="utf-8").strip()  # numbered already against base
     folder = root / UNRELEASED
     found, errors = fragments(folder)
     if errors:
@@ -212,16 +218,27 @@ def number(root, base=None, date=None):
 
 
 def added_fragments(base, head):
-    """{name: text} of the fragments the commits of head not on base added, as they last were (their numbering removes
-    them)."""
+    """{name: text} of the fragments the commits of head not on base added, as they last were: one a numbering removed
+    (the commit that removed it changed VERSION) counts, one removed by hand does not."""
     out = {}
     paths = set(git("log", "--no-merges", "--diff-filter=A", "--format=", "--name-only", f"{base}..{head}", "--", UNRELEASED).split())
-    for path in sorted(paths):
+    for path in sorted(p for p in paths if not p.endswith("/.gitkeep")):
         last = git("log", "-1", "--no-merges", "--format=%H", f"{base}..{head}", "--", path).strip()
-        present = subprocess.run(["git", "cat-file", "-e", f"{last}:{path}"], cwd=ROOT, capture_output=True).returncode == 0
-        if not Path(path).name == ".gitkeep":
-            out[Path(path).name] = git("show", f"{last if present else last + '^'}:{path}")
+        if subprocess.run(["git", "cat-file", "-e", f"{last}:{path}"], cwd=ROOT, capture_output=True).returncode == 0:
+            out[Path(path).name] = git("show", f"{last}:{path}")
+        elif "VERSION" in git("diff-tree", "--no-commit-id", "--name-only", "-r", last).split():
+            out[Path(path).name] = git("show", f"{last}^:{path}")
     return out
+
+
+def unnumber(root, base):
+    """VERSION, CHANGELOG.md and .changes/ as on base (the merge base of the branch with main), with the fragments the
+    branch added: its number taken back, before main is merged into it and it is numbered again (scripts/pret.sh)."""
+    kept = added_fragments(base, "HEAD")
+    shutil.rmtree(root / CHANGES, ignore_errors=True)
+    git("checkout", "--quiet", base, "--", CHANGES, *NUMBER_FILES, cwd=root)
+    for name, text in kept.items():
+        (root / UNRELEASED / name).write_text(text, encoding="utf-8")
 
 
 def replay(base, head="HEAD"):
@@ -274,7 +291,7 @@ def main(argv):
             base = argv[argv.index("--base") + 1]
             branch = os.environ.get("BRANCH", "")
             changed = set(git("diff", "--name-only", "--no-renames", base, "HEAD").split())
-            e, warnings = pull_request(changed, bool(added_fragments(base, "HEAD")) or "VERSION" in changed, branch)
+            e, warnings = pull_request(changed, bool(added_fragments(base, "HEAD")), branch)
             errors += e
             e, w, _ = replay(base)
             if w and "--draft" not in argv and w[0].startswith("not numbered yet"):
@@ -288,6 +305,9 @@ def main(argv):
             return 1
         waiting = ", ".join(f"{f[0].name} ({f[1]})" for f in found) or "none"
         print(f"✓ {UNRELEASED}: fragments waiting: {waiting}")
+        return 0
+    if argv[:1] == ["unnumber"]:
+        unnumber(ROOT, argv[argv.index("--base") + 1])
         return 0
     if argv[:1] == ["number"]:
         if errors:

@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# A pull request taken to main, numbered before its merge (MAINTENANCE.md, section Versions):
+#   scripts/pret.sh <number> [--no-merge] [--approved]
+# Run in a clone of this repository, on the branch of the pull request, its work committed and pushed. In order:
+#  1. waits while another pull request is in flight (ready and numbered, as this script leaves it), up to 30 minutes;
+#  2. brings the branch up to date with main by a merge (never a rebase: no forced push); a conflict stops it;
+#  3. writes the number (scripts/changes.py number: changie), the generated files (scripts/build.py) and, when it can,
+#     the README image (scripts/readme_image.py; a stale image only warns), in one commit, and pushes it;
+#  4. marks the pull request ready, waits for every check of its head (Check replays the number);
+#  5. merges it by squash on the tested head, after checking that main has not moved (otherwise back to 2).
+# A pull request whose body starts its sensitive line ("**Sensitive:") merges only with --approved, given once the
+# maintainer's word is in the session's thread; --no-merge stops after 4. Prints what it waited for and how often main
+# moved under it (the measure of collisions).
+set -euo pipefail
+repo=bowler-hats/awesome-lego
+n=${1:?usage: scripts/pret.sh <pull request number> [--no-merge] [--approved]}
+shift
+merge=true approved=false
+for a in "$@"; do
+  case "$a" in
+    --no-merge) merge=false ;;
+    --approved) approved=true ;;
+    *) echo "unknown option $a" >&2; exit 2 ;;
+  esac
+done
+cd "$(git rev-parse --show-toplevel)"
+t0=$SECONDS waited=0 moved=0
+generated='README\.md|full-list\.md|\.github/ISSUE_TEMPLATE/add-resource\.yml|media/site-preview(-dark)?\.png'   # written by scripts/build.py and readme_image.py
+api() { gh api "$@"; }
+pr() { api "repos/$repo/pulls/$n" --jq "$1"; }
+
+[ "$(pr .state)" = open ] || { echo "#$n is not open" >&2; exit 1; }
+[ "$(pr .head.repo.full_name)" = "$repo" ] || { echo "#$n comes from a fork: its branch cannot be pushed from here" >&2; exit 1; }
+ref=$(pr .head.ref)
+[ "$(git rev-parse --abbrev-ref HEAD)" = "$ref" ] || { echo "check out the branch $ref first" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "commit or set aside the changes first" >&2; exit 1; }
+git fetch -q origin "$ref" main
+git merge-base --is-ancestor "origin/$ref" HEAD \
+  || { echo "the branch on GitHub has commits this clone lacks: git merge origin/$ref first" >&2; exit 1; }
+if pr .body | head -n 6 | grep -q '^\*\*Sensitive:' && $merge && ! $approved; then
+  echo "#$n is sensitive: run it with --no-merge, or with --approved once the maintainer has said so" >&2; exit 1
+fi
+
+# 1. one pull request in flight at a time: the others ready and numbered (VERSION differs from main's) wait for theirs
+main_version=$(git show origin/main:VERSION | tr -d '[:space:]')
+while :; do
+  busy=""
+  for o in $(api "repos/$repo/pulls?state=open&per_page=100" --jq ".[] | select(.draft | not) | select(.number != $n) | .number"); do
+    v=$(api "repos/$repo/contents/VERSION?ref=$(api "repos/$repo/pulls/$o" --jq .head.sha)" --jq .content 2>/dev/null | base64 -d 2>/dev/null | tr -d '[:space:]' || true)
+    [ -n "$v" ] && [ "$v" != "$main_version" ] && busy="$busy #$o"
+  done
+  [ -z "$busy" ] && break
+  [ $(( SECONDS - t0 )) -lt 1800 ] || { echo "still in flight after 30 minutes:$busy; nothing done" >&2; exit 1; }
+  echo "waiting for$busy"; waited=$(( waited + 1 )); sleep 30
+  git fetch -q origin main; main_version=$(git show origin/main:VERSION | tr -d '[:space:]')
+done
+
+while :; do
+  # 2. up to date with main: a number written against an older main is taken back first, a conflict in the generated
+  #    files takes main's side (written again in 3), any other conflict stops it
+  git fetch -q origin main
+  if ! git merge-base --is-ancestor origin/main HEAD; then
+    mb=$(git merge-base origin/main HEAD)
+    if [ "$(git show "$mb:VERSION" | tr -d '[:space:]')" != "$(tr -d '[:space:]' < VERSION)" ]; then
+      python3 scripts/changes.py unnumber --base "$mb"
+      git add -A -- VERSION CHANGELOG.md .changes
+      git commit -q -m "Number taken back: main moved"
+    fi
+    if ! git merge --no-edit -q origin/main; then
+      left=$(git diff --name-only --diff-filter=U | grep -vxE "$generated" || true)
+      if [ -n "$left" ]; then git merge --abort; echo "conflict with main in: $left; resolve it by a merge, then run again" >&2; exit 1; fi
+      git diff --name-only --diff-filter=U | xargs git checkout -q origin/main --
+      git add -A && git commit -q --no-edit
+    fi
+  fi
+  base=$(git rev-parse origin/main)
+  mine=$(git merge-base origin/main HEAD)
+  if [ "$(git show "$base:VERSION" | tr -d '[:space:]')" != "$(tr -d '[:space:]' < VERSION)" ]; then
+    python3 scripts/changes.py unnumber --base "$mine"   # numbered on main as it is: written again below, the same unless a fragment changed
+  fi
+  # 3. the number and the files it writes
+  python3 scripts/changes.py number --base "$base" | tee "${RUNNER_TEMP:-/tmp}/pret-version.txt"
+  python3 scripts/build.py
+  if ! git diff --quiet -- VERSION; then
+    { python3 scripts/build.py --site-only > /dev/null && python3 scripts/readme_image.py; } \
+      || echo "! README image not taken: it warns until the next version takes it (decision of 25/11/2026)"
+  fi
+  git add -A -- VERSION CHANGELOG.md .changes README.md full-list.md .github/ISSUE_TEMPLATE/add-resource.yml media/site-preview.png media/site-preview-dark.png
+  if ! git diff --cached --quiet; then
+    git commit -q -m "Number: v$(tr -d '[:space:]' < VERSION)"
+  fi
+  git push -q origin "HEAD:$ref"
+  head=$(git rev-parse HEAD)
+  # 4. ready, then every check of the head
+  if [ "$(pr .draft)" = true ]; then api -X POST "repos/$repo/pulls/$n/ccr/ready_for_review" > /dev/null; fi
+  sleep 10
+  until [ "$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '[.check_runs[] | select(.status != "completed")] | length')" = 0 ]; do
+    [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "checks still running after an hour" >&2; exit 1; }
+    sleep 15
+  done
+  # the newest run of each check counts (a run cancelled by the next one does not)
+  bad=$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '[.check_runs | group_by(.name)[] | max_by(.started_at)
+    | select(.conclusion | IN("success", "skipped", "neutral") | not) | .name] | join(", ")')
+  [ -z "$bad" ] || { echo "red on $head: $bad" >&2; exit 1; }
+  $merge || { echo "green and ready, not merged (--no-merge)"; break; }
+  # 5. main still where the number was written, then the merge on the tested head
+  git fetch -q origin main
+  if [ "$(git rev-parse origin/main)" != "$base" ]; then
+    moved=$(( moved + 1 )); echo "main moved: up to date again and numbered again"; continue
+  fi
+  api -X PUT "repos/$repo/pulls/$n/merge" -f merge_method=squash -f sha="$head" --jq .message
+  break
+done
+echo "#$n: $(cat "${RUNNER_TEMP:-/tmp}/pret-version.txt" 2>/dev/null || true); waited ${waited}x for another pull request; main moved ${moved}x; $(( SECONDS - t0 )) s"

@@ -67,10 +67,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          # data, its fragment of changes/ and the files generated from it only: layout at 1440, 390 and 320 px in the light theme, no accessibility pass;
+          # data, its fragment of .changes/ and the files generated from it only: layout at 1440, 390 and 320 px in the light theme, no accessibility pass;
           # anything else, or a list that cannot be read: every check
           if files=$(gh pr diff "$PR" --name-only) && [ -n "$files" ] \
-             && ! grep -qvE '^(data/|changes/|README\.md$|full-list\.md$|CHANGELOG\.md$|VERSION$|\.github/ISSUE_TEMPLATE/|media/site-preview)' <<< "$files"; then
+             && ! grep -qvE '^(data/|\.changes/|README\.md$|full-list\.md$|CHANGELOG\.md$|VERSION$|\.github/ISSUE_TEMPLATE/|media/site-preview)' <<< "$files"; then
             echo "mode=--data-only" >> "$GITHUB_OUTPUT"
           fi
       - name: Rendering checks (every view at five widths and both themes, accessibility with axe-core, one browser per processor; data alone, see above)
