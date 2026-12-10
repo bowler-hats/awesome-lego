@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Its action.yaml runs the image ghcr.io/ossf/scorecard-action:v2.6.0 by tag. That image called directly by digest
+      # could not publish: api.scorecard.dev accepts this step only as ossf/scorecard-action@<ref> or the image by tag alone.
       - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
         with:
           results_file: results.sarif
