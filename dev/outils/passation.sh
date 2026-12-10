@@ -29,10 +29,18 @@
 #                                        par ligne sur l'entrée standard : « horodatage<TAB>lieu<TAB>cible[<TAB>classe] » ;
 #                                        « ! » pour chaque cible sans suite, comme le contrôle de suite des constats, et
 #                                        par classe le compte des cibles devenues un changement et leur délai (06/11/2026)
+#   passation.sh --etiquette ÉTIQ      : avant de poser l'étiquette ÉTIQ d'un livrable (appelé par gitw.sh tag, 15/11/2026) :
+#                                        --strict sur le commit courant comme s'il portait ÉTIQ, plus les contrôles de clôture
+#                                        (gitleaks sur l'historique, tamis des mémoires, suite de tests TESTS) ; code 1 : refus
+#   passation.sh --suite               : lance la suite de tests TESTS sur le commit courant et garde son verdict par arbre
+#                                        (.git/passation/), pour qu'une étiquette posée ensuite ne la rejoue pas
 set -u
 STRICT=0; SUIVANT=""; SKDIR=""; PROJ=""; PROJT=""; ANNEXES=0; REFS=""; MAJ=""; RACINE_OPT=""; ATTENDU=""; VOISINES=""; CIBLES=0
+CANDIDAT=""; SUITE=0
 while [ $# -gt 0 ]; do case "$1" in
-  --strict) STRICT=1;; --annexes) ANNEXES=1;; --cibles) CIBLES=1;;
+  --strict) STRICT=1;; --annexes) ANNEXES=1;; --cibles) CIBLES=1;; --suite) SUITE=1;;
+  --etiquette) [ -n "${2:-}" ] || { echo "$1 : valeur manquante (étiquette à poser, ex. --etiquette v1.4)"; exit 2; }
+    CANDIDAT="$2"; STRICT=1; shift;;
   --voisines) [ -n "${2:-}" ] || { echo "$1 : valeur manquante (lot de la table des lots, ex. --voisines L3)"; exit 2; }
     VOISINES="$2"; shift;;
   --lot) echo "--lot est retiré : plus de fichier de reprise (décision du 12/10/2026 ; la reprise tient par le CLAUDE.md du dépôt,"
@@ -372,9 +380,8 @@ fi
 # Valeurs par défaut, surchargées par passation.conf
 PROJET="$(basename "$RACINE")"
 GIT="git"                       # ou un wrapper (gitw.sh)
-CONTEXTE="orientation.md"       # doc de contexte, à jour en place, recopié dans le projet Claude
-FEUILLE=""                      # feuille de route (facultatif) ; préfixe d'étiquette FEUILLE_TAG
-FEUILLE_TAG="feuille-de-route-"   # l'en-tête de la feuille porte « Statut : vX.Y »
+CONTEXTE="dev/CONTEXTE.md"      # doc de contexte, à jour en place, dans dev/ (16/11/2026), recopié dans le projet Claude
+                                #   FEUILLE et FEUILLE_TAG (feuille de route) : clés retirées le 16/11/2026, refusées ; registre (AVANCEMENT)
 LIVRABLES=""                    # "préfixe_tag:fichier_journal:fichier_version" séparés par des espaces
                                 #   ex. "app-v:app/CHANGELOG.md:app/config/settings.py"
 JOURNAL_MAX=600                 # longueur maximale (caractères, espaces réduits) de l'entrée de la dernière étiquette de chaque
@@ -383,8 +390,8 @@ SYNTHESE_MAX=300                # longueur maximale de chaque synthèse de séri
 DOCS=""                         # documents web suivis par un journal détaché (journal.html et journal-data.js à côté)
 BLOCS=""                        # dossier des sources où vivent les blocs réutilisables de document-versionne (assets/blocs/),
                                 #   ex. "dev/src" : chaque bloc présent doit être identique à celui de la skill
-CONTEXTE_MOTIF=""               # comment le contexte nomme l'étiquette livrée (printf), ex. 'étiquette **%s**' ; vide : l'étiquette quelque part
-AVANCEMENT=""                   # registre unique de ce qui reste à faire (ex. dev/AVANCEMENT.md) : en-tête à l'étiquette livrée (CONTEXTE_MOTIF),
+CONTEXTE_MOTIF='étiquette **%s**'  # comment le contexte et le registre nomment l'étiquette livrée (printf) ; vide : refusé (16/11/2026)
+AVANCEMENT=""                   # registre unique de ce qui reste à faire (ex. dev/AVANCEMENT.md), exigé (16/11/2026) : en-tête à l'étiquette livrée (CONTEXTE_MOTIF),
                                 #   identifiants uniques, et le contexte ne tient plus de liste à faire (sections Reporté, Prochaines étapes…)
 ARCHIVE_AVANCEMENT=""           # archive des lignes closes du registre (facultatif, ex. dev/AVANCEMENT-clos.md) : un identifiant
                                 #   déclarée, elle active aussi le contrôle des lignes closes restées au registre (05/12/2026) ;
@@ -400,12 +407,15 @@ CONTROLES=""                    # contrôles avant relecture du projet (noms sé
                                 #   résultat de chacun (« différentiel rien ; sonde 1 (<ID>) ; fuzz rien ») ; vide : non exigée
 REVUE_MOTIFS=10                 # revue des motifs (règle de passation) due toutes les N étiquettes livrées
                                 #   depuis la dernière revue (étiquette REVUE_TAG<étiquette du lot>), ou depuis CONSTATS_DEPUIS, et
-                                #   après toute majeure vN.0 livrée sans revue ; 0 : non suivie (ni l'un ni l'autre)
+                                #   après toute majeure (vN.0 ou vN.0.0) livrée sans revue ; 0 : non suivie (ni l'un ni l'autre)
 REVUE_TAG="revue-motifs-"
 LOTS="dev/lots"                 # dossier des cahiers de lots (--suivant, vue d'avancement)
 VUE_PORT=""                     # force le port de la vue d'avancement (calculé depuis PROJET sinon) ; renseigné, les copies de la
                                 #   vue deviennent requises (condition « requis:VUE_PORT » d'un DEPLOIEMENT)
-OUTILS=""                       # dossier d'outils du dépôt ; vide : celui de ce script, de l'enveloppe GIT, sinon dev/outils/ ou outils/
+                                # OUTILS (dossier d'outils) : clé retirée le 16/11/2026, refusée, tolérée depuis le 08/12/2026
+                                #   (« ! », voir FORME_STRICTE) ; outils dans dev/outils/ ou outils/
+FORME_STRICTE=""                # 1 : les contrôles de forme tolérés le 08/12/2026 (OUTILS, contexte hors de dev/, dossier d'outils,
+                                #   origin GitHub non déclaré, colonnes, statut d'une ligne, convention des Items) refusent ; vide : « ! »
 SKILLS_SOURCE=""                # dossier des skills dans le dépôt qui en est la source (ex. "skills") : --skills par défaut
 REPRISE=""                      # commande lancée à chaque passage (04/11/2026), ex. un contrôle de veille : code 0 à jour ; code 1
                                 #   (geste dû) ou autre (contrôle impossible) : échec sans --strict (la reprise), « ! » sous
@@ -415,6 +425,26 @@ LIGNE_MAX=""                    # longueur au-delà de laquelle une ligne du reg
 SAVOIR_LIGNES=60                # section « Savoir » du contexte (06/11/2026) : au plus tant de lignes de liste, de tant de caractères
                                 #   (valeurs posées le 06/11/2026, sans mesure)
 SAVOIR_CAR=300                  #   chacune ; au-delà, « ! » sans échec ; 0 : non contrôlé ; non numérique ou négatif : échec
+TESTS=""                        # commande de la suite de tests du projet (15/11/2026), ex. "tests/tout.sh" : 0 vert, 1 faute du
+                                #   dépôt, 2 constat de la machine ; jouée avant d'étiqueter (--etiquette, --suite), verdict gardé par
+                                #   arbre dans .git/passation/ ; vide : « suite non contrôlée », jamais un succès
+ETIQUETTE_SAUTS=""              # étiquettes admises hors de la suite vX.Y → vX.Y+1 ou vX+1.0 (renumérotation décidée, exception nommée)
+DEPOTS_DISTANTS=""              # dépôts distants déclarés (noms de « git remote », ex. "origin") : tout autre fait échouer chaque passe,
+                                #   origin sur GitHub excepté (« ! », 08/12/2026) ; vide : aucun dépôt distant (16/11/2026)
+AJOUT_SEUL=""                   # fichiers où l'on ajoute sans retirer (chemins) : à l'étiquette, une ligne retirée depuis la précédente
+                                #   va au journal des contrôles, en observation (rien dans la sortie) ; entrées de CHANGELOG de même
+REECRITURES=""                  # étiquettes dont l'intervalle porte une réécriture décidée (entrée de CHANGELOG déjà étiquetée, fichier
+                                #   d'AJOUT_SEUL) : exception nommée, consignée comme telle au journal
+CHANGELOG_HORS=""               # préfixes de chemins hors du livré, pour l'entrée de CHANGELOG due quand un chemin livré est retiré ou
+                                #   renommé (ex. "data/") ; dev/, _to_delete/ et les .gitkeep le sont toujours
+ENTRETIEN=""                    # fichiers de règles (motifs, ex. "skills/*/SKILL.md") dont un commit qui ajoute des lignes porte une
+                                #   ligne de message commençant par « Entretien » (constat à l'étiquette) ; vide : non contrôlé
+REGLES_FICHIERS=""              # fichiers de règles du projet au-delà de CLAUDE.md et .claude/rules/ (motifs) : diff et citations
+                                #   retirées rendus à l'étiquette, en constat
+PORTEURS=".claude/"             # préfixes des porteurs de gestes à risque (réglages, règles, agents) : un intervalle qui en touche un sans
+                                #   ligne V neuve ou modifiée du registre est signalé (constat à l'étiquette)
+ARCHITECTURE=""                 # page d'architecture du projet (ex. "dev/architecture.html") et préfixes des composants qu'elle décrit
+COMPOSANTS=""                   #   (ex. "skills/ outils/") : un intervalle qui touche un composant sans elle est signalé (constat)
 VOISINES_OCTETS=50000           # --voisines : un registre de cette taille ou moins tient en une lecture : plafond de 25000 jetons de
                                 #   l'outil de lecture, à 2.14 à 2.67 octets par jeton (registre de 146 à 182 Ko pour 68058 jetons
                                 #   le 23/10/2026, contexte de 76291 octets pour 33338 jetons le 04/11/2026), avec marge
@@ -423,16 +453,325 @@ VOISINES_OCTETS=50000           # --voisines : un registre de cette taille ou mo
 [ -z "$SKDIR" ] && [ -n "$SKILLS_SOURCE" ] && SKDIR="$RACINE/$SKILLS_SOURCE"
 [ -z "$SKDIR" ] && [ -d "$HOME/.claude/skills" ] && SKDIR="$HOME/.claude/skills"
 
-ko=0; echec(){ printf '✗ %s\n' "$*"; ko=1; }; ok(){ printf '✓ %s\n' "$*"; }; note(){ printf '· %s\n' "$*"; }
+ko=0; nko=0; echec(){ printf '✗ %s\n' "$*"; ko=1; nko=$((nko + 1)); }; ok(){ printf '✓ %s\n' "$*"; }; note(){ printf '· %s\n' "$*"; }
+T0="${EPOCHREALTIME:-}"
+# Une ligne par passe au journal des contrôles (15/11/2026 ; l'occasion d'un contrôle de clôture est une
+# passe) : date UTC, mode, contrôle, verdict (0, 1), durée en ms, raison, projet. Le chemin est
+# absolu ; une panne d'écriture ne change ni la sortie ni le code. Format : references/controles-passation.md.
+occasion(){
+  local d ms="" v=0 why=""
+  [ "$ko" -eq 0 ] || { v=1; why="$nko échec(s)"; [ "$nko" -gt 0 ] || why="échec"; }
+  [ -n "${2:-}" ] && why="$2"
+  if [ -n "$T0" ] && [ -n "${EPOCHREALTIME:-}" ]; then
+    ms=$(LC_ALL=C awk -v a="${T0/,/.}" -v b="${EPOCHREALTIME/,/.}" 'BEGIN { printf "%d", (b - a) * 1000 }' 2>/dev/null)
+  fi
+  d="${XDG_STATE_HOME:-$HOME/.local/state}/kapn"
+  { mkdir -p "$d" && printf '%s\tscript\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$v" "$ms" "$why" \
+      "$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)" >> "$d/gardes.tsv"; } 2>/dev/null || true
+}
+# identifiant en tête d'une ligne du registre, pour l'unicité et la disparition : préfixe, tiret, puis une partie ou
+# plusieurs, séparées par des tirets (16/11/2026) ; ID_L de registre() admet de même les parties suivantes, sur son propre motif
+ID_LIGNE='^\| [A-Z]{2,4}-[A-Z0-9]+(-[A-Z0-9]+)* \|'
+chemins_claude(){               # $1 CLAUDE.md, $2 racine : « <n cités><TAB><absents> » (fonction : bash 3.2 lit mal un heredoc dans $(…))
+  python3 -I - "$@" <<'PY'
+import glob, os, re, sys
+claude, racine = sys.argv[1], sys.argv[2]
+cites, absents = [], []
+for c in re.findall(r"`([^`]+)`", open(claude, encoding="utf-8").read()):
+    for w in c.split():
+        w = w.strip(",;:()")
+        if not w or "<" in w or ">" in w or w.startswith("-") or "=" in w or "$" in w or "://" in w:
+            continue
+        if not ("/" in w.rstrip("/") or w.startswith("~") or (w.endswith("/") and os.path.isdir(os.path.join(racine, w)))):
+            continue
+        if w in cites:
+            continue
+        cites.append(w)
+        p = os.path.expanduser(w) if w.startswith("~") else os.path.join(racine, w)
+        if not (os.path.exists(p) or glob.glob(p)):
+            absents.append(w)
+print("%d\t%s" % (len(cites), ", ".join(absents[:8]) + (" (+%d)" % (len(absents) - 8) if len(absents) > 8 else "")))
+PY
+}
+colonnes_registre(){            # fichiers du registre : lignes dont le nombre de cellules diffère de l'en-tête
+  python3 -I - "$@" <<'PY'
+import re, sys
+out = []
+for f in sys.argv[1:]:
+    ent = None
+    for n, l in enumerate(open(f, encoding="utf-8").read().splitlines(), 1):
+        if not l.startswith("|"):
+            ent = None; continue
+        c = [x.strip() for x in re.split(r"(?<!\\)\|", l.strip()[1:-1] if l.strip().endswith("|") else l.strip()[1:])]
+        if ent is None:
+            ent = len(c) if c and c[0].lower() in ("id", "identifiant") else 0; continue
+        if not ent or re.fullmatch(r"[-: |]+", l.strip()):
+            continue
+        if len(c) != ent:
+            out.append("%s:%d (%s : %d cellules pour %d)" % (f, n, c[0][:20], len(c), ent))
+print(" ".join(out[:6]) + (" (+%d)" % (len(out) - 6) if len(out) > 6 else ""), end="")
+PY
+}
+premieres_cellules(){           # entrée : texte du registre ; sortie : première cellule de chaque ligne des tables à identifiants, triées
+  python3 -I -c '
+import re, sys
+ent, vus = None, set()
+for l in sys.stdin.read().splitlines():
+    if not l.startswith("|"):
+        ent = None; continue
+    c = [x.strip() for x in re.split(r"(?<!\\)\|", l.strip()[1:-1] if l.strip().endswith("|") else l.strip()[1:])]
+    if ent is None:
+        ent = bool(c) and c[0].lower() in ("id", "identifiant"); continue
+    if ent and not re.fullmatch(r"[-: |]+", l.strip()) and c and c[0]:
+        vus.add(c[0])
+print("\n".join(vus))' | LC_ALL=C sort -u
+}
+statut_lignes(){                # registre : lignes dont le statut ne commence par aucun mot que lit la vue d'avancement
+  python3 -I - "$1" <<'PY'
+import re, sys
+# mots de classe_statut (vue d'avancement), en tête du statut ; « attente » où qu'il soit ; une forme accordée passe
+MOTS = re.compile(r"(ouvert|en cours|à\s|veille|conditionnel|fait|livré|abandonné|fusionné|remplacé|décidé|clos|tranché)")
+out, ent, ist = [], None, None
+for n, l in enumerate(open(sys.argv[1], encoding="utf-8").read().splitlines(), 1):
+    if not l.startswith("|"):
+        ent = None; continue
+    c = [x.strip() for x in re.split(r"(?<!\\)\|", l.strip()[1:-1] if l.strip().endswith("|") else l.strip()[1:])]
+    if ent is None:
+        ent = c if c and c[0].lower() in ("id", "identifiant") else []
+        ist = next((k for k, x in enumerate(ent) if x.lower().startswith("statut")), len(ent) - 1) if ent else None
+        continue
+    if not ent or re.fullmatch(r"[-: |]+", l.strip()) or len(c) != len(ent):   # colonnes fausses : déjà signalées
+        continue
+    s = c[ist].lower().strip()
+    if not (MOTS.match(s) or "attente" in s):
+        out.append("%s:%d (%s : « %s »)" % (sys.argv[1], n, c[0][:20], c[ist][:30]))
+print(" ".join(out[:6]) + (" (+%d)" % (len(out) - 6) if len(out) > 6 else ""), end="")
+PY
+}
+intervalle(){                 # contrôles de l'intervalle depuis l'étiquette précédente, réglages par l'environnement
+  python3 -I - <<'PY'
+import datetime, fnmatch, os, re, subprocess
+E = lambda k: os.environ.get(k, "")
+PI, CAND = E("PI"), E("CANDIDAT")
+def git(*a):
+    r = subprocess.run(["bash", "-c", E("GITCMD") + ' "$@"', "_", *a], capture_output=True)
+    return r.returncode, r.stdout.decode("utf-8", "replace")
+def dire(etat, texte):
+    print(etat + "\t" + " ".join(str(texte).split()))
+def obs(controle, verdict, raison=""):     # raison préfixée de l'étiquette : les occasions se comptent par étiquette distincte
+    print("obs\t%s\t%s\t%s" % (controle, verdict, " ".join((CAND + (" : " + raison if raison else "")).split())))
+def show(rev, chemin):
+    c, t = git("show", "%s:%s" % (rev, chemin))
+    return t if c == 0 else None
+def entrees(texte, pref):                  # entrées « ## <préfixe>X.Y » ou « - **<préfixe>X.Y » ; synthèses « # » exclues
+    debut = re.compile(r"^(?:## |- \*\*)" + re.escape(pref) + r"(\d+\.\d+(?:\.\d+)?)\b")
+    blocs, cle, lignes = {}, None, []
+    for l in (texte or "").splitlines():
+        m = debut.match(l)
+        if m or l.startswith("# "):
+            if cle is not None:
+                blocs[cle] = "\n".join(x.rstrip() for x in lignes).strip("\n")
+            cle, lignes = (m.group(1), [l]) if m else (None, [])
+            continue
+        if cle is not None:
+            lignes.append(l)
+    if cle is not None:
+        blocs[cle] = "\n".join(x.rstrip() for x in lignes).strip("\n")
+    return blocs
+motifs = lambda k: E(k).split()
+couvre = lambda f, ms: any(fnmatch.fnmatch(f, m) or (m.endswith("/") and f.startswith(m)) for m in ms)
+_, ns = git("-c", "core.quotePath=false", "diff", "--name-status", "-M", PI, "HEAD")
+changes = [l.split("\t") for l in ns.splitlines() if l.strip()]
+touches = {f for c in changes for f in c[1:]}
+_, lg = git("log", "--format=%x1e%H%x1f%B%x1f", "--name-only", "--no-renames", "%s..HEAD" % PI)
+commits = []                               # (hash, message, fichiers)
+for bloc in lg.split("\x1e")[1:]:
+    h, msg, fich = (bloc.split("\x1f") + ["", ""])[:3]
+    commits.append((h, msg, [x for x in fich.split("\n") if x.strip()]))
+reecrit = CAND in motifs("REECRITURES")
+# 1. entrée de CHANGELOG due quand un chemin livré est retiré ou renommé (échec) ; 2. entrées déjà étiquetées intouchées
+vus_journal = False
+for liv in motifs("LIVRABLES"):
+    pref, journal = (liv.split(":") + ["", ""])[:2]
+    if not CAND.startswith(pref) or not journal:
+        continue
+    vus_journal = True
+    base = os.path.dirname(journal)
+    eh, ep = entrees(show("HEAD", journal), pref), entrees(show(PI, journal), pref)
+    entree = eh.get(CAND[len(pref):])
+    if entree is not None and not re.match(r"## %s — \S" % re.escape(CAND), entree):   # entrée neuve (16/11/2026) : forme de passation ; les anciennes restent lues
+        dire("ko", "%s : entrée %s écrite « %s » : une entrée neuve s'écrit « ## %s — <date> » (forme de passation, document-versionne § 2)" % (journal, CAND, entree.splitlines()[0][:40], CAND))
+    hors = ["dev/", "_to_delete/", "Claude outputs/"] + motifs("CHANGELOG_HORS")
+    bouges = [(c[0][0], c[1]) for c in changes if c[0][:1] in ("D", "R") and (not base or c[1].startswith(base + "/"))
+              and not any(c[1].startswith(h) for h in hors) and not c[1].endswith(".gitkeep")]
+    if entree is None:
+        dire("note", "%s : entrée %s absente ou illisible (forme « ## %sX.Y — <date> » attendue ; « - **%sX.Y », forme ancienne, reste lue) : chemins retirés ou renommés non contrôlés, ce n'est pas un succès" % (journal, CAND, pref, pref))
+    else:
+        sans = [f for _, f in bouges if not (f in entree or os.path.basename(f) in entree
+                or (len(os.path.splitext(os.path.basename(f))[0]) >= 4 and os.path.splitext(os.path.basename(f))[0] in entree))]
+        if sans:
+            dire("ko", "%s : chemin(s) livré(s) retiré(s) ou renommé(s) depuis %s, absent(s) de l'entrée %s : %s (le CHANGELOG dit ce qui est retiré ; hors du livré : CHANGELOG_HORS de passation.conf)" % (journal, PI, CAND, ", ".join(sans[:8])))
+        else:
+            dire("ok", "%s : %s" % (journal, "chaque chemin retiré ou renommé depuis %s est nommé dans l'entrée %s" % (PI, CAND) if bouges else "aucun chemin livré retiré ou renommé depuis %s" % PI))
+    if not ep:
+        dire("note", "%s : aucune entrée par version lisible à %s : entrées déjà étiquetées non contrôlées, ce n'est pas un succès" % (journal, PI))
+    else:
+        touchees = [k for k, v in ep.items() if eh.get(k) != v]
+        obs("changelog entrées étiquetées", "exception" if touchees and reecrit else (1 if touchees else 0),
+            "%s : %s" % (journal, ", ".join(pref + k for k in touchees[:6])) if touchees else journal)
+if not vus_journal:
+    dire("note", "%s : aucun CHANGELOG de LIVRABLES pour cette étiquette : chemins retirés ou renommés et entrées étiquetées non contrôlés, ce n'est pas un succès" % CAND)
+for f in motifs("AJOUT_SEUL"):
+    a, b = show(PI, f), show("HEAD", f)
+    if a is None:
+        continue
+    reste = list((b or "").splitlines())
+    perdues = 0
+    for l in a.splitlines():
+        if l in reste:
+            reste.remove(l)
+        else:
+            perdues += 1
+    obs("ajout seul " + f, "exception" if perdues and reecrit else (1 if perdues else 0), "%d ligne(s) retirée(s)" % perdues if perdues else "")
+# 3. textes de règles (constats) : règle d'entretien, diff des fichiers de règles, citations retirées
+regles = ["CLAUDE.md", ".claude/CLAUDE.md", ".claude/rules/"] + motifs("REGLES_FICHIERS")
+if motifs("ENTRETIEN"):
+    _, nu = git("log", "--numstat", "--format=%x1e%H", "%s..HEAD" % PI)
+    sans = []
+    for bloc in nu.split("\x1e")[1:]:
+        lignes = bloc.strip().split("\n"); h = lignes[0]
+        ajoute = any(int(x.split("\t")[0]) > 0 for x in lignes[1:] if x.count("\t") >= 2 and x.split("\t")[0].isdigit()
+                     and couvre(x.split("\t")[2], motifs("ENTRETIEN")))
+        msg = next((m for hh, m, _ in commits if hh == h), "")
+        if ajoute and not any(l.startswith("Entretien") for l in msg.splitlines()):
+            sans.append(h[:7])
+    if sans:
+        dire("signal", "règle d'entretien (constat) : commit(s) qui ajoutent des lignes à %s sans ligne « Entretien … » dans leur message : %s (dire ce que la règle neuve retire ou fusionne, ou « rien » avec la raison)" % (" ".join(motifs("ENTRETIEN")), " ".join(sans[:8])))
+    else:
+        dire("ok", "règle d'entretien : chaque commit qui ajoute des lignes à %s porte sa ligne « Entretien »" % " ".join(motifs("ENTRETIEN")))
+mod = sorted(f for f in touches if couvre(f, regles))
+if mod:
+    dire("signal", "fichiers de règles modifiés depuis %s (constat, à relire, avec les mémoires que liste le tamis) : %s (git diff %s -- <fichier>)" % (PI, ", ".join(mod[:10]) + (" (+%d)" % (len(mod) - 10) if len(mod) > 10 else ""), PI))
+    _, d = git("-c", "core.quotePath=false", "diff", "-U0", PI, "HEAD", "--", *mod)
+    retirees = {c for l in d.splitlines() if l.startswith("-") and not l.startswith("---") for c in re.findall(r"«\s*([^»]{12,}?)\s*»", l)}
+    _, trouve = git("grep", "-h", "-F", *[x for c in retirees for x in ("-e", c)], "HEAD") if retirees else (0, "")
+    perdues = [c for c in retirees if c not in trouve]   # lignes entières : un seul appel à git, une citation contenue dans une autre comprise
+    if perdues:
+        dire("signal", "citation(s) retirée(s) d'un fichier de règles et absente(s) du dépôt (constat : une règle déplacée garde les mots de Romain) : %s" % " ; ".join("« %s »" % c[:60] for c in perdues[:5]))
+    elif retirees:
+        dire("ok", "%d citation(s) retirée(s) des fichiers de règles, chacune présente ailleurs dans le dépôt" % len(retirees))
+# 4. registre et porteurs (constats)
+def tables(texte):
+    out, ent = [], None
+    for l in (texte or "").splitlines():
+        if not l.startswith("|"):
+            ent = None; continue
+        c = [x.strip() for x in re.split(r"(?<!\\)\|", l.strip().strip("|"))]
+        if ent is None:
+            ent = [x.lower() for x in c]; out.append((ent, [])); continue
+        if not re.fullmatch(r"[-: |]+", l.strip()):
+            out[-1][1].append((c, l))
+    return out
+def lignes(texte):
+    d = {}
+    for ent, rows in tables(texte):
+        if ent and ent[0] in ("id", "identifiant"):
+            ip = next((k for k, x in enumerate(ent) if x in ("p", "prio", "priorité")), None)
+            il = next((k for k, x in enumerate(ent) if x == "lot"), None)
+            ist = next((k for k, x in enumerate(ent) if x.startswith("statut")), len(ent) - 1)
+            for c, brut in rows:
+                if c and re.fullmatch(r"[A-Z][A-Z0-9]{1,5}-[A-Z0-9]*\d[A-Z0-9]*(?:-[A-Z0-9]+)*", c[0]):
+                    g = lambda i: c[i] if i is not None and i < len(c) else ""
+                    d[c[0]] = {"p": g(ip), "lot": g(il), "statut": g(ist), "brut": brut, "lu_lot": il is not None}
+    return d
+if E("AV"):
+    avant = lignes((show(PI, E("AV")) or "") + "\n" + (show(PI, E("AR")) or "" if E("AR") else ""))
+    maint = lignes(show("HEAD", E("AV")))
+    neuves = [i for i in maint if i not in avant]
+    vneuves = [i for i, d in maint.items() if d["p"] == "V" and (i not in avant or avant[i]["brut"] != d["brut"])]
+    champs = (("qui", r"\b(Romain|Claude|oui de|décid|décision)"), ("pourquoi", r"\bRaison\b|\bpourquoi\b"), ("effet", r"Effet négatif"),
+              ("signal", r"Signal"), ("porteurs", r"Porteurs?\b"), ("retour", r"(?<!de )\b(revenir|retour)\s*:|retour arrière"))
+    manque = []
+    for i in vneuves:
+        if "geste à risque" in maint[i]["brut"].lower():
+            m = [n for n, rx in champs if not re.search(rx, maint[i]["brut"], re.I)]
+            if m:
+                manque.append("%s (%s)" % (i, ", ".join(m)))
+    if manque:
+        dire("signal", "ligne(s) V de geste à risque sans tous leurs champs (constat : qui, pourquoi, effet négatif, signal, porteurs, retour) : %s" % " ; ".join(manque[:6]))
+    sanslot = [i for i in neuves if maint[i]["lu_lot"] and maint[i]["lot"] in ("", "—", "-") and "sans lot" not in maint[i]["statut"]
+               and not re.match(r"(fait|abandonné|fusionné)\b", maint[i]["statut"]) and "échéance" not in maint[i]["statut"]]
+    if sanslot:
+        dire("signal", "ligne(s) neuve(s) depuis %s sans lot ni échéance ni « sans lot » dans leur statut (constat) : %s" % (PI, ", ".join(sanslot[:10])))
+    porteurs = sorted(f for f in touches if couvre(f, motifs("PORTEURS")))
+    if porteurs and not vneuves:
+        dire("signal", "porteur(s) d'un geste à risque touché(s) depuis %s sans ligne V neuve ou modifiée au registre (constat) : %s" % (PI, ", ".join(porteurs[:6])))
+    L = {}
+    for ent, rows in tables(show("HEAD", E("AV"))):
+        if ent and ent[0] == "lot":
+            ist = next((k for k, x in enumerate(ent) if x.startswith("statut")), len(ent) - 1)
+            L.update({c[0]: (c[ist] if ist < len(c) else "") for c, _ in rows if c})
+        if L:
+            break
+    now = datetime.datetime.now()
+    vieux = []
+    for n, st in L.items():
+        m = re.match(r"en cours \((\d{2})/(\d{2}) (\d{2}):(\d{2})\)", st)
+        if m:
+            try:
+                t = datetime.datetime(now.year, int(m[2]), int(m[1]), int(m[3]), int(m[4]))
+            except ValueError:
+                vieux.append("%s (date illisible : %s/%s %s:%s)" % (n, m[1], m[2], m[3], m[4])); continue
+            if t > now + datetime.timedelta(days=1):
+                t = t.replace(year=now.year - 1)
+            if now - t > datetime.timedelta(hours=12):
+                vieux.append("%s (depuis le %s/%s %s:%s)" % (n, m[1], m[2], m[3], m[4]))
+    if vieux:
+        dire("signal", "lot(s) en cours depuis plus de 12 h (constat : à vérifier avec Romain) : %s" % ", ".join(vieux))
+    lots = E("LOTS_DIR")
+    pieces = sorted(f for f in touches if (lots and f.startswith(lots + "/") and f.endswith(".md")) or os.path.basename(f).startswith("page-de-decision"))
+    nonrelues = [f for f in pieces if not any(f in fs and re.search(r"\b(relu|relue|relecture|contre-vérif)", m, re.I) for _, m, fs in commits)]
+    if nonrelues:
+        dire("signal", "cahier(s) ou page(s) de décision modifié(s) depuis %s sans commit qui dise une relecture (constat) : %s" % (PI, ", ".join(nonrelues[:6])))
+if E("ARCHITECTURE"):
+    comp = sorted({m for m in motifs("COMPOSANTS") for f in touches if f.startswith(m)})
+    if comp and E("ARCHITECTURE") not in touches:
+        dire("signal", "composant(s) touché(s) depuis %s sans %s (constat : architecture à revoir) : %s" % (PI, E("ARCHITECTURE"), ", ".join(comp)))
+PY
+}
+# contrôle en observation (16/11/2026) : son verdict va au journal des contrôles, rien dans la sortie ni dans le code ;
+# mode « observation », verdict 0 (tenu), 1 (déclenché) ou « exception » (nommée dans passation.conf)
+observer(){
+  local d="${XDG_STATE_HOME:-$HOME/.local/state}/kapn"
+  { mkdir -p "$d" && printf '%s\tobservation\t%s\t%s\t\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "$3" \
+      "$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)" >> "$d/gardes.tsv"; } 2>/dev/null || true
+}
+# contrôle toléré (décision de Romain du 08/12/2026, « tolérer » : contrôles de forme du lot AR jamais discutés pour les
+# dépôts suivis, migrés par le kit commun) : « ! » sans échec, déclenchement écrit au journal (mode observation, verdict 1,
+# raison « toléré » ; les compter : awk -F'\t' '$2=="observation" && $6=="toléré"' sur le journal) ;
+# FORME_STRICTE=1 dans passation.conf (le harnais) garde le refus
+TOL_TXT=" — toléré (décision de Romain du 08/12/2026 : migration par le kit commun ; FORME_STRICTE=1 le refuse)"
+tolere(){                       # $1 nom du contrôle au journal, $2 message, $3 raison de la tolérance (défaut : TOL_TXT)
+  if [ "${FORME_STRICTE:-}" = 1 ]; then echec "$2"; else echo "! $2${3:-$TOL_TXT}"; observer "$1" 1 "toléré"; fi
+}
 derniere(){ $GIT tag -l "$1*" --sort=-v:refname 2>/dev/null | head -1; }
-if [ -n "$OUTILS" ]; then OUTILS="${OUTILS%/}"; [ -d "$OUTILS" ] || { echo "✗ OUTILS de passation.conf : dossier absent ($OUTILS)"; exit 2; }
-else
-  case "$ICI/" in "$RACINE"/*) [ "$ICI" != "$RACINE" ] && OUTILS="${ICI#"$RACINE"/}";; esac   # ce script vit dans le dépôt
-  [ "$ICI" = "$RACINE" ] && OUTILS="."
+# --etiquette : l'étiquette à poser tient lieu de dernière étiquette de son livrable, et se lit sur le commit courant
+derniere_liv(){ if [ -n "$CANDIDAT" ] && [ "${CANDIDAT#"$1"}" != "$CANDIDAT" ]; then echo "$CANDIDAT"; else derniere "$1"; fi; }
+rev(){ if [ -n "$CANDIDAT" ] && [ "$1" = "$CANDIDAT" ]; then echo HEAD; else echo "$1"; fi; }
+precedente(){                   # $1 préfixe : la dernière étiquette réelle vX.Y du livrable (sans l'étiquette à poser)
+  $GIT tag -l "$1*" --sort=-v:refname 2>/dev/null | grep -E "^$(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g')[0-9]+\.[0-9]+(\.[0-9]+)?$" | grep -vxF -- "${CANDIDAT:-@@}" | head -1; }
+# dossier d'outils : celui de ce script quand il vit dans le dépôt, sinon dev/outils/ ou outils/ (forme des skills,
+# contrôlée plus bas, 16/11/2026). À la mise à jour seulement, la clé OUTILS (retirée) et le dossier de l'enveloppe GIT
+# se lisent encore : un dépôt pas encore en conformité reçoit ainsi le script qui la lui demande
+OUTILS="${OUTILS:-}"; OUTILS_CLE="${OUTILS%/}"; OUTILS=""
+case "$ICI/" in "$RACINE"/*) [ "$ICI" != "$RACINE" ] && OUTILS="${ICI#"$RACINE"/}";; esac   # ce script vit dans le dépôt
+[ "$ICI" = "$RACINE" ] && OUTILS="."
+if [ -n "$MAJ" ] && [ -z "$OUTILS" ]; then
+  [ -n "$OUTILS_CLE" ] && [ -d "$OUTILS_CLE" ] && OUTILS="$OUTILS_CLE"
   G="${GIT##* }"                                # enveloppe git du dépôt : le dossier d'outils est le sien
   [ -z "$OUTILS" ] && [ "$G" != "${G%/*}" ] && [ -f "$G" ] && OUTILS="${G%/*}"
-  [ -n "$OUTILS" ] || for c in dev/outils outils; do [ -d "$c" ] && { OUTILS="$c"; break; }; done
 fi
+[ -n "$OUTILS" ] || for c in dev/outils outils; do [ -d "$c" ] && { OUTILS="$c"; break; }; done
 
 # ---------- mise à jour des outils à la reprise ----------
 # lancé depuis la copie de référence (--references, extraite hors du dépôt), avec --depot : un script ancien ne connaît
@@ -490,7 +829,43 @@ PY
   fi
   if [ -z "$PROJ$PROJT" ] && [ -f "$CONTEXTE" ]; then note "empreinte de $CONTEXTE : $(shasum -a 256 "$CONTEXTE" | cut -c1-16) (recopie du projet Claude : --projet-tete, ou --projet)"; fi
 }
-if [ $ANNEXES -eq 1 ]; then [ -n "$SUIVANT" ] && note "--suivant ignoré avec --annexes (le lot suivant se contrôle sur le dépôt)"; annexes; [ $ko -eq 0 ] && echo "Annexes à jour." || { echo "Annexes à reprendre."; [ $STRICT -eq 1 ] && exit 1; }; exit 0; fi
+# ---------- étiquette à poser et suite de tests (15/11/2026) ----------
+# la suite (TESTS) ne se joue jamais à un --strict ordinaire, que lancent la reprise et les sous-agents : seulement avant
+# d'étiqueter (--etiquette) ou à la demande (--suite) ; son verdict se garde par arbre du commit dans .git/passation/
+suite_fichier(){ local k; k=$($GIT rev-parse 'HEAD^{tree}' 2>/dev/null) || return 1; printf '%s/passation/suite-%s' "$($GIT rev-parse --git-dir)" "$k"; }
+suite(){                        # $1 : « force » pour relancer ; rend le code de la suite (0, 1, 2…) sur la sortie
+  local f c=1 k0; f=$(suite_fichier) || { echo 1; return; }; k0=$($GIT rev-parse 'HEAD^{tree}' 2>/dev/null)
+  if [ "${1:-}" != force ] && [ -f "$f" ]; then head -1 "$f"; return; fi
+  mkdir -p "$(dirname "$f")" 2>/dev/null; rm -f "$f"   # une passe forcée efface le verdict d'avant de cet arbre
+  env -u PASSATION_CIBLE -u PASSATION_ETIQUETTE bash -c "$TESTS" > "$f.log" 2>&1; c=$?   # la suite ne juge pas l'étiquette demandée
+  # verdict gardé pour un arbre propre, et resté celui du début : une passe pendant laquelle l'arbre change (un commit, par
+  # exemple) n'a pas joué l'arbre de la fin en entier (17/11/2026 : un vert gardé pour un arbre rouge)
+  if [ -z "$($GIT status --porcelain 2>/dev/null)" ] && [ "$($GIT rev-parse 'HEAD^{tree}' 2>/dev/null)" = "$k0" ]; then echo "$c" > "$f"; fi
+  echo "$c"
+}
+if [ $SUITE -eq 1 ]; then
+  [ -n "$TESTS" ] || { echo "! TESTS vide dans passation.conf : aucune suite à lancer"; ko=1; occasion "passation.sh --suite" "TESTS vide"; exit 2; }
+  f=$(suite_fichier); k0=$($GIT rev-parse 'HEAD^{tree}' 2>/dev/null); c=$(suite force)
+  tail -3 "$f.log" 2>/dev/null
+  if [ -f "$f" ]; then echo "· verdict gardé pour l'arbre du commit courant : $f"
+  elif [ "$($GIT rev-parse 'HEAD^{tree}' 2>/dev/null)" != "$k0" ]; then
+    echo "! arbre changé pendant la passe : verdict non gardé, et rattaché à aucun arbre ($f.log) : ce n'est pas un succès"; c=2
+  else echo "· dépôt non propre : verdict non gardé ($f.log)"; fi
+  ko=0; [ "$c" -eq 0 ] || ko=1; occasion "passation.sh --suite" "code $c"; exit "$c"
+fi
+# --etiquette sur une étiquette qui n'est celle d'aucun livrable (revue des motifs, étude, pièce) : rien à contrôler
+if [ -n "$CANDIDAT" ]; then
+  liv=0
+  for L in $LIVRABLES; do p="${L%%:*}"; r="${CANDIDAT#"$p"}"; [ "$r" != "$CANDIDAT" ] && [[ "$r" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && liv=1; done
+  [ -n "$DOCS" ] && [[ "$CANDIDAT" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && liv=1
+  [ $liv -eq 1 ] || { echo "· $CANDIDAT n'est l'étiquette d'aucun livrable (LIVRABLES, DOCS) : non contrôlée"; exit 0; }
+  if [ -n "${PASSATION_CIBLE:-}" ] && [ "$($GIT rev-parse -q --verify "${PASSATION_CIBLE}^{commit}" 2>/dev/null)" != "$($GIT rev-parse HEAD 2>/dev/null)" ]; then
+    echo "✗ étiquette $CANDIDAT demandée sur $PASSATION_CIBLE, autre que le commit courant : les contrôles ne jugent que le commit courant ; s'y placer d'abord"
+    ko=1; occasion "passation.sh --etiquette" "commit cible autre que le courant"; exit 1
+  fi
+  $GIT rev-parse -q --verify "refs/tags/$CANDIDAT" >/dev/null 2>&1 && { echo "✗ l'étiquette $CANDIDAT existe déjà : le refus de git attribue le numéro suivant"; ko=1; occasion "passation.sh --etiquette" "étiquette existante"; exit 1; }
+fi
+if [ $ANNEXES -eq 1 ]; then [ -n "$SUIVANT" ] && note "--suivant ignoré avec --annexes (le lot suivant se contrôle sur le dépôt)"; annexes; occasion "passation.sh --annexes"; [ $ko -eq 0 ] && echo "Annexes à jour." || { echo "Annexes à reprendre."; [ $STRICT -eq 1 ] && exit 1; }; exit 0; fi
 
 # ---------- registre : passe ligne à ligne, « fait » des lots d'étude, voisines (04/11/2026) ----------
 # colonnes lues par le nom de leur en-tête, jamais par leur position : l'archive d'un dépôt peut ranger ses colonnes
@@ -500,14 +875,15 @@ REGISTRE_DEPUIS=1793746800      # 04/11/2026 00:00 heure de Paris : bloc « Regi
 FAIT_DEPUIS=1793574000          # 02/11/2026 00:00 heure de Paris : « fait JJ/MM » d'un lot d'étude porte « ; arrivé : <lieu> »
 SUITE_DEPUIS=1793977200         # 06/11/2026 16:00 heure de Paris, entrée de la règle : lignes « non joué : » des cahiers suivies
                                 #   à partir de là (les plus anciennes sont l histoire des lots)
-registre(){                     # $1 : etiquette <T> | etudes | voisines <lot> | longueurs | suite | cibles | savoir
-  MODE="$1" CIBLE="${2:-}" AV="$AVANCEMENT" AR="$ARCHIVE_AVANCEMENT" CTX="$CONTEXTE" LOTS_DIR="${LOTS%/}" GITCMD="$GIT" \
+registre(){                     # $1 : etiquette <T> | etudes | voisines <lot> | longueurs | items | suite | cibles | savoir
+  MODE="$1" CIBLE="${2:-}" CANDIDAT="$CANDIDAT" AV="$AVANCEMENT" AR="$ARCHIVE_AVANCEMENT" CTX="$CONTEXTE" LOTS_DIR="${LOTS%/}" GITCMD="$GIT" \
   RD="$REGISTRE_DEPUIS" FD="$FAIT_DEPUIS" VO="$VOISINES_OCTETS" LM="$LIGNE_MAX" \
-  CD="${CONSTATS_DEPUIS:-0}" SD="$SUITE_DEPUIS" PREFS="${SUITE_PREFS:-}" SL="$SAVOIR_LIGNES" SC="$SAVOIR_CAR" python3 - <<'PY'
+  FS="${FORME_STRICTE:-}" TOLTXT="$TOL_TXT" CD="${CONSTATS_DEPUIS:-0}" SD="$SUITE_DEPUIS" RELD="${ETIQUETTE_REL_DEPUIS:-0}" PREFS="${SUITE_PREFS:-}" SL="$SAVOIR_LIGNES" SC="$SAVOIR_CAR" AC0="${AC0:-}" python3 - <<'PY'
 import os, re, subprocess, sys
 E = lambda k: os.environ.get(k, "")
 AV, AR, CTX, LOTS = E("AV"), E("AR"), E("CTX"), E("LOTS_DIR")
 ID = r"[A-Z][A-Z0-9]{1,5}-[A-Z0-9]*\d[A-Z0-9]*"        # préfixe de capitales, tiret, numéro (lettres admises après le tiret)
+ID_L = ID + r"(?:-[A-Z0-9]+)*"            # identifiant d'une ligne de table : parties suivantes admises, 16/11/2026
 CLOS = re.compile(r"(fait|abandonné|fusionné)\b")       # les trois statuts clos de passation
 REPARER = "à corriger avant d'étiqueter ; une étiquette posée ne se reprend pas : la suivante porte le bloc"
 def dire(etat, texte):
@@ -577,7 +953,7 @@ def lignes_de(texte):                      # tables dont la première colonne es
             st, li, de = col(ent, "statut"), col(ent, "ligne"), col(ent, "dépend", "dép.", "dep")
             st = len(ent) - 1 if st is None else st
             for c, b in zip(rows, bruts):
-                if c and re.fullmatch(ID, c[0]):
+                if c and re.fullmatch(ID_L, c[0]):
                     texte_l = val(c, li) if li is not None else max((x for k, x in enumerate(c) if k not in (0, st, de)), key=len, default="")
                     out.setdefault(c[0], {"statut": val(c, st), "ligne": texte_l, "dep": val(c, de), "brut": b})
     return out
@@ -635,7 +1011,15 @@ def passe(rev, avant, msg, fermes, quoi):  # (écarts, signaux) du bloc Registre
         neuves = [x for x in ouvertes if x not in anciennes]
         if neuves:
             ecarts.append("%s : %s reçoit des lignes au statut non clos (fait, abandonné, fusionné) : %s" % (quoi, AR, ", ".join(neuves[:8])))
-        if len(ouvertes) > len(neuves):
+        # les plus anciennes refusées aussi (16/11/2026) pour un commit né après l arrivée de la règle dans le projet (le
+        # premier commit du script qui porte la marque ARCHIVE-CLOS-1 en est l ancêtre), ou pour l étiquette à poser ; un
+        # commit plus ancien, figé, garde le signal
+        c0 = E("AC0")
+        recent = (rev == "HEAD" and bool(E("CANDIDAT"))) or (bool(c0) and git("merge-base", "--is-ancestor", c0, rev)[0] == 0)
+        if len(ouvertes) > len(neuves) and recent:
+            ecarts.append("%s : %s garde %d ligne(s) au statut non clos (fait, abandonné, fusionné en tête) : %s" % (quoi, AR,
+                          len(ouvertes) - len(neuves), ", ".join(x for x in ouvertes if x in anciennes)[:200]))
+        elif len(ouvertes) > len(neuves):
             signaux.append("%s : %s garde %d ligne(s) plus ancienne(s) au statut non clos : %s" % (quoi, AR, len(ouvertes) - len(neuves),
                            ", ".join(x for x in ouvertes if x in anciennes)[:200]))
     v, mal = bloc(msg)
@@ -664,17 +1048,30 @@ def rendre_passe(e, s, quoi_ok, conseil):
 
 MODE, CIBLE = E("MODE"), E("CIBLE")
 if MODE == "etiquette":                    # étiquette livrée : les lots passés à « fait <étiquette> »
-    L = lots_de(lire(AV, CIBLE)) or {}
+    REV = "HEAD" if CIBLE == E("CANDIDAT") else CIBLE   # --etiquette : l étiquette à poser se lit sur le commit courant
+    L = lots_de(lire(AV, REV)) or {}
     fermes = [n for n, d in L.items() if re.match(r"fait %s(?![\w.])" % re.escape(CIBLE), d["statut"])]
     if not fermes:
         dire("note", "%s : aucun lot « fait %s » dans la table des lots : bloc Registre: non exigé" % (CIBLE, CIBLE))
     else:
-        c, avant = git("describe", "--tags", "--abbrev=0", CIBLE + "^")
-        e, s = passe(CIBLE, avant.strip() if c == 0 else None, git("log", "-1", "--format=%B", CIBLE)[1], fermes, CIBLE)
+        c, avant = git("describe", "--tags", "--abbrev=0", REV + "^")
+        e, s = passe(REV, avant.strip() if c == 0 else None, git("log", "-1", "--format=%B", REV)[1], fermes, CIBLE)
         rendre_passe(e, s, "%s : bloc Registre conforme (%s)" % (CIBLE, ", ".join(fermes)), REPARER)
+        # critère de correction écrit d'avance au cahier de chaque lot clos (16/11/2026, bloquant ; un lot sans cahier,
+        # palier 0 ou 1, est noté comme exception)
+        if int(git("log", "-1", "--format=%ct", REV)[1].strip() or 0) >= int(E("RELD") or 0):
+            for n in fermes:
+                c = premier_cahier(n, L[n]["statut"])
+                if not c:
+                    dire("note", "%s : lot %s sans cahier : critère de correction non exigé (exception : palier 0 ou 1)" % (CIBLE, n)); continue
+                if re.search(r"(?mi)^#+ .*critère de correction|^Pour la (relecture|contre-vérification)", lire(c, REV)):
+                    dire("ok", "%s : lot %s, critère de correction écrit au cahier (%s)" % (CIBLE, n, c))
+                else:
+                    dire("ko", "%s : lot %s : cahier %s sans critère de correction écrit d'avance (section « Critère de correction », ou paragraphe « Pour la relecture … ») ; %s" % (CIBLE, n, c, REPARER))
 elif MODE == "etudes":                     # lots d étude : le commit qui écrit « fait JJ/MM »
     actuels = lots_de(lire(AV)) or {}
-    etude = lambda st: re.match(r"fait \d{2}/\d{2}\b", st or "")
+    # lot d étude : « fait JJ/MM » sans version ; un lot livré par PR (« fait JJ/MM : PR #N », modèle « C », ancienne forme « demande #N » des archives) n en est pas un (décision du 08/12/2026)
+    etude = lambda st: re.match(r"fait \d{2}/\d{2}\b(?!\s*:\s*(?:PR|demande) #\d)", st or "")
     depuis = min(int(E("RD")), int(E("FD")))
     # seuls les commits qui ajoutent ou retirent une ligne portant « fait JJ/MM » (git log -G) : le coût ne suit pas
     # le nombre de commits du registre
@@ -741,6 +1138,87 @@ elif MODE == "longueurs":                  # LIGNE_MAX : lignes du registre trop
              ", ".join("%s (%d)" % (x, n) for n, x in longues[:8]) + (" (+%d)" % (len(longues) - 8) if len(longues) > 8 else "")))
     else:
         dire("ok", "%s : aucune ligne de plus de %d caractères (LIGNE_MAX)" % (AV, lm))
+elif MODE == "items":                      # convention des Items (règle « Convention des Items » de passation, 16/11/2026)
+    # rangement « clos » d une ligne : celui de classe_statut de la vue d avancement (skill vue-avancement), recopié ici
+    # parce qu un projet sans la vue n a pas son script
+    CLASSE_CLOS = re.compile(r"(fait|livré|abandonné|fusionné|remplacé|décidé|clos)")
+    def close(st):
+        s = st.lower().strip()
+        return bool(CLASSE_CLOS.match(s)) or (s.startswith("tranché") and "en partie" not in s)
+    def ids_items(t):                      # identifiants cités, lus comme le Plan (préfixe de 2 à 4 lettres : « (X9-1) »,
+        # renvoi à un point de veille, n en est pas un), ceux à plusieurs parties lus en entier (préfixe, numéro, numéro)
+        multi = [m for m in re.findall(r"(?<![A-Za-z0-9-])(%s)(?![A-Za-z0-9-])" % ID_L, t) if m.count("-") > 1]
+        un = [x for x in ids(t) if re.fullmatch(r"[A-Z]{2,4}-[A-Z0-9]+", x) and not any(y.startswith(x + "-") for y in multi)]
+        return list(dict.fromkeys(un + [m for m in multi if re.match(r"[A-Z]{2,4}-", m)]))
+    ENT_AR = ["id", "ligne", "p", "qui", "coût", "lot", "statut"]
+    PRIO = re.compile(r"P[0-4]|V")
+    texte = lire(AV)
+    L = lots_de(texte) or {}
+    ouvert = {n: not re.match(r"(fait|abandonné)", d["statut"].lower().strip()) for n, d in L.items()}
+    items = {n: ids_items(d["items"]) for n, d in L.items()}
+    lignes = {}
+    def lire_lignes(t, archive):
+        for ent, rows, bruts in tables(t):
+            if not ent or ent[0] != "id":
+                continue
+            lo, st = col(ent, "lot"), col(ent, "statut")
+            st = len(ent) - 1 if st is None else st
+            for c in rows:
+                if c and re.fullmatch(ID_L, c[0]):
+                    lignes.setdefault(c[0], {"lot": val(c, lo), "sans_lot": lo is None, "clos": archive or close(val(c, st)), "archive": archive})
+    lire_lignes(texte, False)
+    ecarts = []
+    if AR:
+        ta = lire(AR)
+        lire_lignes(ta, True)
+        tabs = [(ent, rows) for ent, rows, _ in tables(ta) if ent and ent[0] == "id"]
+        if not tabs:
+            ecarts.append("%s : aucun tableau « | ID | Ligne | P | Qui | Coût | Lot | Statut | »" % AR)
+        for ent, rows in tabs:
+            if ent != ENT_AR:
+                ecarts.append("%s : en-tête « %s », attendu « ID | Ligne | P | Qui | Coût | Lot | Statut »" % (AR, " | ".join(ent))); continue
+            for c in rows:
+                if c and re.fullmatch(ID_L, c[0]) and (len(c) != 7 or PRIO.fullmatch(c[1]) or not PRIO.fullmatch(c[2])):
+                    ecarts.append("%s : %s, cellules hors de l ordre de l en-tête (Ligne puis P)" % (AR, c[0]))
+    def lots_cites(cell):
+        c = cell.strip()
+        if c == "—":
+            return [], []
+        toks = [x.strip() for x in c.split(",")]
+        return [x for x in toks if x in L], [x for x in toks if x not in L]
+    for i, l in lignes.items():
+        if l["archive"]:
+            continue
+        bons, mauvais = lots_cites(l["lot"])
+        if l["sans_lot"]:
+            ecarts.append("%s : table sans colonne Lot" % i)
+        elif mauvais or (not bons and l["lot"].strip() != "—"):
+            ecarts.append("%s : colonne Lot « %s » (attendu : lot(s) de la table, séparés par des virgules, ou « — »)" % (i, l["lot"][:40]))
+        if l["clos"]:
+            continue
+        for x in bons:
+            if not ouvert[x]:
+                ecarts.append("%s : non close, sur le lot clos %s" % (i, x))
+            elif i not in items[x]:
+                ecarts.append("%s : colonne Lot %s, absente des Items de %s" % (i, x, x))
+    for x in L:
+        for i in items[x]:
+            if i not in lignes:
+                ecarts.append("%s : %s cité aux Items, absent du registre et de l archive" % (x, i)); continue
+            if ouvert[x] and x not in lots_cites(lignes[i]["lot"])[0]:
+                ecarts.append("%s : %s aux Items, ligne %s dont la colonne Lot dit « %s »" % (x, i, "close" if lignes[i]["clos"] else "non close", lignes[i]["lot"][:30]))
+    if not L:                              # palier 2 sans lots : la convention est sans objet
+        dire("note", "%s : aucune table des lots (première colonne « Lot ») : rien à croiser pour la convention des Items (palier 2)" % AV)
+    elif ecarts:
+        m = "convention des Items (passation, « Registre d avancement ») : %d écart(s) : %s" % (len(ecarts),
+             " ; ".join(ecarts[:8]) + (" (+%d)" % (len(ecarts) - 8) if len(ecarts) > 8 else ""))
+        if E("FS") == "1":                 # toléré depuis le 08/12/2026 (tolere() du shell) ; FORME_STRICTE=1 garde le refus
+            dire("ko", m)
+        else:
+            dire("signal", m + E("TOLTXT"))
+            print("obs\tconvention des Items\t1\ttoléré")
+    else:
+        dire("ok", "%s : convention des Items tenue (%d lots, %d lignes)%s" % (AV, len(L), len(lignes), ", archive en ordre" if AR else ""))
 elif MODE in ("suite", "cibles"):          # suite des constats (06/11/2026) : chaque constat suivi jusqu'à un changement de sa cible
     import statistics, time
     jour = time.strftime("%Y%m%d")
@@ -753,7 +1231,7 @@ elif MODE in ("suite", "cibles"):          # suite des constats (06/11/2026) : c
                 pr = next((k for k, x in enumerate(ent) if x == "p"), None)   # colonne « P », nom exact
                 st = len(ent) - 1 if st is None else st
                 for c in rows:
-                    if c and re.fullmatch(ID, c[0]):
+                    if c and re.fullmatch(ID_L, c[0]):
                         out.setdefault(c[0], (val(c, st), val(c, lo), val(c, pr)))
         return out
     HAUTES = {"P0", "P1", "P2"}            # décision du 06/11/2026 : seules ces cibles sont signalées
@@ -958,7 +1436,7 @@ elif MODE == "savoir":                     # section « Savoir » du contexte (0
                 cites_par.setdefault(nu(x), set()).add(n)
     etudes = {}
     for n, d in L.items():
-        if re.match(r"fait \d{2}/\d{2}\b", d["statut"]):
+        if re.match(r"fait \d{2}/\d{2}\b(?!\s*:\s*(?:PR|demande) #\d)", d["statut"]):          # lot livré par PR exclu (08/12/2026)
             ch = [nu(x) for x in re.findall(r"`([^`]+)`", d["statut"]) if chemin(x) and nu(x) not in hors]
             propres = [x for x in ch if cites_par.get(x, set()) == {n}]
             etudes[n] = propres or ch
@@ -1072,7 +1550,9 @@ PY
 rendre(){                       # lignes « ok|ko|note|signal<TAB>texte » de registre(), lues dans le shell courant
   local etat texte
   while IFS=$'\t' read -r etat texte; do
-    case "$etat" in ok) ok "$texte";; ko) echec "$texte";; note) note "$texte";; signal) echo "! $texte";; "") ;; *) echec "registre : sortie inattendue « $etat $texte »";; esac
+    case "$etat" in ok) ok "$texte";; ko) echec "$texte";; note) note "$texte";; signal) echo "! $texte";; "") ;;
+      obs) IFS=$'\t' read -r oc ov orr <<< "$texte"; observer "$oc" "$ov" "$orr";;
+      *) echec "registre : sortie inattendue « $etat $texte »";; esac
   done <<< "$1"
 }
 if [ -n "$VOISINES" ]; then
@@ -1086,18 +1566,237 @@ if [ $CIBLES -eq 1 ]; then      # --cibles (06/11/2026) : juge les cibles d'un a
 fi
 
 # ---------- fichier de reprise retiré (décision du 12/10/2026) : la reprise tient par le CLAUDE.md du dépôt, la ligne de
-# lancement et le cahier du lot. Un dépôt ancien est toléré, jamais en silence : signalé, sans échec, jusqu'à sa mise à niveau
+# lancement et le cahier du lot. Dépôt ancien refusé depuis le 16/11/2026 (forme fixée par les skills) : clés du fichier de
+# reprise et CLAUDE.md absent en échec, mis à niveau à la reprise ; le fichier de reprise reste signalé, sans échec, sa
+# suppression attendant l'accord de l'utilisateur
 VIEILLES=$(grep -oE '^[[:space:]]*(PROMPT|REGLES|DEPOT)=' passation.conf 2>/dev/null | tr -d ' \t=' | tr '\n' ' ')
 case " $VIEILLES " in *" REGLES "*) QUOI="les phrases de REGLES vont dans le CLAUDE.md du dépôt, puis retirer ces clés";; *) QUOI="les retirer";; esac
-[ -n "$VIEILLES" ] && echo "! passation.conf porte ${VIEILLES}: clés du fichier de reprise retiré, que ce script ne lit plus : $QUOI"
+[ -n "$VIEILLES" ] && echec "passation.conf porte ${VIEILLES}: clés du fichier de reprise retiré, que ce script ne lit plus : $QUOI (dépôt ancien, Reprise, étape 4 de passation)"
 CLAUDE_MD=""; for c in CLAUDE.md .claude/CLAUDE.md; do [ -f "$c" ] && { CLAUDE_MD="$c"; break; }; done   # Claude Code lit l'un et l'autre
-[ -n "$CLAUDE_MD" ] || echo "! CLAUDE.md absent, ni à la racine ni dans .claude/ : avec la ligne de lancement et le cahier du lot, il porte seul la reprise ; l'écrire (ce qu'est le projet, où sont contexte, registre et cahiers, skills, marche de reprise, règles propres au projet)"
+[ -n "$CLAUDE_MD" ] || echec "CLAUDE.md absent, ni à la racine ni dans .claude/ : avec la ligne de lancement et le cahier du lot, il porte seul la reprise ; l'écrire (ce qu'est le projet, où sont contexte, registre et cahiers, skills, marche de reprise, règles propres au projet)"
 { case " $VIEILLES " in *" PROMPT "*) printf '%s\n' "${PROMPT:-}";; esac; printf '%s\n' PROMPT-REPRISE.md dev/PROMPT-REPRISE.md; } | awk 'NF && !vu[$0]++' |
 while IFS= read -r F; do
   [ -f "$F" ] || continue
   if [ -n "$CLAUDE_MD" ]; then echo "! $F : fichier de reprise figé, plus réécrit ni lu à la reprise : à supprimer sur l'accord de l'utilisateur, avec sa ligne de .gitignore"
   else echo "! $F : fichier de reprise figé, plus réécrit : gardé jusqu'à ce que le CLAUDE.md du dépôt soit écrit"; fi
 done
+# forme du dépôt (16/11/2026 ; forme fixée par les skills, chaque refus dit le geste de la mise en conformité, faite à la
+# reprise) : registre exigé, feuille de route versée au registre ; contexte dans dev/, nommant l'étiquette par le motif
+# des skills ; outils dans dev/outils/ ou outils/. Depuis le 08/12/2026 (décision de Romain : tolérer, la migration des
+# dépôts suivis passant par un kit commun), la clé OUTILS, le contexte hors de dev/ et un autre dossier d'outils se
+# signalent par « ! », sans échec
+RETIREES=$(grep -oE '^[[:space:]]*(FEUILLE|FEUILLE_TAG|OUTILS)=' passation.conf 2>/dev/null | tr -d ' \t=' | sort -u | tr '\n' ' ')
+case " $RETIREES " in *" FEUILLE"*) echec "passation.conf porte une clé de feuille de route (FEUILLE, FEUILLE_TAG) : retirée, la feuille de route se verse au registre (AVANCEMENT) ; ses étiquettes restent l'histoire";; esac
+case " $RETIREES " in *" OUTILS "*) tolere "forme du dépôt : clé OUTILS" "passation.conf porte OUTILS : clé retirée, les outils vivent dans dev/outils/ ou outils/ ; y déplacer les scripts, puis GIT de passation.conf et chaque renvoi";; esac
+[ -n "$AVANCEMENT" ] || echec "AVANCEMENT vide dans passation.conf : registre d'avancement exigé (ex. dev/AVANCEMENT.md, règle « Registre d'avancement » de passation ; une feuille de route s'y verse)"
+case "${CONTEXTE#./}" in dev/?*) ;; *) tolere "forme du dépôt : contexte hors de dev/" "contexte $CONTEXTE hors de dev/ : le déplacer dans dev/ (ex. dev/CONTEXTE.md), puis CONTEXTE de passation.conf";; esac
+[ -n "$CONTEXTE_MOTIF" ] || echec "CONTEXTE_MOTIF vide dans passation.conf : le contexte et le registre nomment l'étiquette livrée par le motif de passation, 'étiquette **%s**' (valeur par défaut : retirer la clé)"
+case "$OUTILS" in dev/outils|outils) ;;
+  "") echec "aucun dossier d'outils : les scripts d'outils-versionnement vivent dans dev/outils/ ou outils/";;
+  *) tolere "forme du dépôt : dossier d'outils" "outils dans $OUTILS/ : hors de dev/outils/ et outils/ ; y déplacer les scripts (dev/outils/ garde deux niveaux sous la racine), puis GIT de passation.conf, chaque renvoi et les hooks (git config core.hooksPath <dossier>/hooks)";;
+esac
+# aucun script suivi ne déplace une étiquette (16/11/2026 : « étiquette sans -f » de document-versionne) : gitw.sh refuse
+# le geste, mais un script qui tait son échec casserait sans bruit. Hors de tests/ et des copies de gitw.sh. Conception revue
+# le 16/11 (décision de Romain, « Revoir la conception », après l'arrêt des corrections d'une lecture ligne à ligne) : chaque
+# script se lit avec un vrai analyseur, shfmt pour le shell (arbre --to-json : un heredoc ou un calcul ne trompent plus la
+# lecture ; le corps d'un heredoc et le texte de -c donnés à un shell se relisent comme du code), ast de Python pour Python
+# (liste ["git", …], chaîne passée à os.system ou avec shell=True relue par shfmt). Un script illisible, ou shfmt absent :
+# « non lu », jamais un succès. Fonction, pas de heredoc dans $(…) : bash 3.2 de macOS l'y lit mal
+scripts_tag_f(){
+  $GIT -c core.quotePath=false ls-files -z 2>/dev/null > "$1"
+  python3 -I - "$1" <<'PY'
+import ast, json, os, re, shutil, subprocess, sys
+sys.setrecursionlimit(20000)               # un script très enchaîné (500 « && ») fait une arbre profond
+SHFMT = shutil.which("shfmt")
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+ENVELOPPES = {"env", "command", "exec", "xargs", "sudo", "nice", "time", "nohup", "doas"}
+VALEUR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"}
+def force(args):                           # arguments de tag : -f, --force, grappe courte qui contient f
+    prend = False
+    for t in args:
+        if prend: prend = False; continue
+        if t is None: continue
+        if t == "--force": return True
+        if t in ("--message", "--file", "--local-user", "--cleanup", "-m", "-F", "-u"): prend = True; continue
+        if t.startswith("--"): continue
+        if re.fullmatch(r"-[A-Za-z]+", t):
+            for i, c in enumerate(t[1:]):
+                if c == "f": return True
+                if c in "mFu": prend = i == len(t) - 2; break
+    return False
+def git_ou_shell(t):
+    return t is not None and (t == "git" or t.endswith("/git") or t.endswith("gitw.sh") or os.path.basename(t) in SHELLS)
+def sans_enveloppe(mots):                  # env -i, sudo -n -u x, xargs -P 4, nice -n 5 … : derrière une enveloppe, la commande
+    while mots and mots[0] is not None and os.path.basename(mots[0]) in ENVELOPPES:   # est le premier mot qui est git, gitw.sh
+        k = next((i for i, t in enumerate(mots[1:], 1) if git_ou_shell(t) or os.path.basename(t or "") in ENVELOPPES), None)
+        mots = mots[k:] if k else []       # ou un shell, quelles que soient les options et leurs valeurs
+    return mots
+def code_de_c(m):                          # bash -c '<code>' (grappes -ec, -lc ; options avant le premier mot seulement)
+    for k, t in enumerate(m[1:], 1):
+        if t is None or not t.startswith("-"): return None
+        if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", t): return m[k + 1] if k + 1 < len(m) else None
+    return None
+def appel_tag_f(mots):                     # mots : valeurs littérales, None pour une expansion ; vrai pour git … tag -f
+    mots = sans_enveloppe(mots)
+    if len(mots) > 1 and os.path.basename(mots[0] or "") in SHELLS and (mots[1] is None or mots[1].endswith("gitw.sh")):
+        mots = mots[1:]                    # bash outils/gitw.sh tag …, bash "$GITW" tag …
+    if not mots: return False
+    nom = mots[0]
+    if nom is not None and not (nom == "git" or nom.endswith("/git") or nom.endswith("gitw.sh")): return False
+    j = 1                                  # options globales et expansions (« "${G[@]}" ») avant « tag »
+    while j < len(mots) and (mots[j] is None or mots[j].startswith("-")):
+        j += 2 if mots[j] in VALEUR else 1
+    return j < len(mots) and mots[j] == "tag" and force(mots[j + 1:])
+def litteral(w):                           # valeur d un mot shfmt, None s il porte une expansion
+    s = []
+    for p in w.get("Parts") or []:
+        t = p.get("Type")
+        if t in ("Lit", "SglQuoted"): s.append(p.get("Value", ""))
+        elif t == "DblQuoted":
+            for q in p.get("Parts") or []:
+                if q.get("Type") != "Lit": return None
+                s.append(q.get("Value", ""))
+        else: return None
+    return "".join(s)
+def arbre(code, dialecte):
+    r = subprocess.run([SHFMT, "-ln", dialecte, "--to-json"], input=code.encode("utf-8"), capture_output=True)
+    if r.returncode != 0: raise ValueError((r.stderr.decode("utf-8", "replace").strip().splitlines() or ["erreur"])[0])
+    return json.loads(r.stdout)
+def shell_de(stmt):                        # le shell qui exécute une instruction (sudo bash, bash -s…), ou ""
+    cmd = (stmt or {}).get("Cmd") or {}
+    if cmd.get("Type") != "CallExpr": return ""
+    mots = sans_enveloppe([litteral(w) for w in cmd.get("Args") or []])
+    return os.path.basename(mots[0] or "") if mots and os.path.basename(mots[0] or "") in SHELLS else ""
+def lignes_shell(code, dialecte, decalage, nonlus, quoi):
+    vus = []
+    octets = code.encode("utf-8")
+    def corps(stmt):                       # heredocs d une instruction, relus comme du code
+        for r in stmt.get("Redirs") or []:
+            h = r.get("Hdoc")
+            if h and h.get("Pos") and h.get("End"):     # corps relu dans le texte source, par ses positions (octets)
+                texte = octets[h["Pos"]["Offset"]:h["End"]["Offset"]].decode("utf-8", "replace")
+                vus.extend(lignes_shell(texte, "bash", h["Pos"]["Line"] - 1 + decalage, nonlus, quoi))
+    def marche(n):
+        if isinstance(n, list):
+            for x in n: marche(x)
+            return
+        if not isinstance(n, dict): return
+        if n.get("Type") == "CallExpr" and n.get("Args"):
+            mots = [litteral(w) for w in n["Args"]]
+            ligne = decalage + (n.get("Pos") or {}).get("Line", 1)
+            if appel_tag_f(mots): vus.append(ligne)
+            m = sans_enveloppe(mots)
+            if m and os.path.basename(m[0] or "") in SHELLS and code_de_c(m):
+                vus.extend(lignes_shell(code_de_c(m), "bash", ligne - 1, nonlus, quoi))
+        if "Cmd" in n and n.get("Redirs") and shell_de(n):     # heredoc donné à un shell : son corps est du code
+            corps(n)
+        if n.get("Type") == "BinaryCmd" and n.get("Op") in ("|", "|&"):   # cat <<FIN | tee l | bash : heredoc d un étage
+            etages = []                    # que lit un shell placé plus loin dans le même tube
+            def aplatit(x):
+                c = (x or {}).get("Cmd") or {}
+                if c.get("Type") == "BinaryCmd" and c.get("Op") in ("|", "|&"): aplatit(c.get("X")); aplatit(c.get("Y"))
+                else: etages.append(x or {})
+            aplatit(n.get("X")); aplatit(n.get("Y"))
+            for i, e in enumerate(etages):
+                if any(shell_de(f) for f in etages[i + 1:]): corps(e)
+        for k, v in n.items():
+            if k != "Pos": marche(v)
+    try:
+        marche(arbre(code, dialecte))
+    except ValueError as e:
+        nonlus.append("%s (%s%s)" % (quoi, "code incorporé dès la ligne %d : " % (decalage + 1) if decalage else "", str(e)[:80]))
+    return vus
+def texte_py(a):                           # chaîne de shell écrite en Python : littérale, concaténée ou f-string ; une part
+    if isinstance(a, ast.Constant) and isinstance(a.value, str): return a.value   # non littérale devient le mot VAR
+    if isinstance(a, ast.JoinedStr): return "".join(v.value if isinstance(v, ast.Constant) else "VAR" for v in a.values)
+    if isinstance(a, ast.BinOp) and isinstance(a.op, ast.Add):
+        g, d = texte_py(a.left), texte_py(a.right)
+        return None if g is None and d is None else (g or "VAR") + (d or "VAR")
+    return None
+def lignes_py(code, nonlus, quoi):
+    vus = []
+    def shell_txt(t, ligne):
+        if SHFMT: vus.extend(lignes_shell(t, "bash", ligne - 1, nonlus, quoi))
+        else: nonlus.append(quoi + " (chaîne de shell, shfmt absent)")
+    for n in ast.walk(ast.parse(code)):
+        # toute liste littérale qui écrit une commande git … tag -f (rangée dans une variable, passée en args=…)
+        if isinstance(n, (ast.List, ast.Tuple)) and n.elts:
+            mots = [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None for e in n.elts]
+            if appel_tag_f(mots): vus.append(n.lineno)
+            m = sans_enveloppe(mots)       # ["bash", "-c", "<code>"]
+            if m and os.path.basename(m[0] or "") in SHELLS and code_de_c(m): shell_txt(code_de_c(m), n.lineno)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "split" \
+                and isinstance(n.func.value, ast.Constant) and isinstance(n.func.value.value, str):   # "git tag -f x".split()
+            if appel_tag_f(n.func.value.value.split()): vus.append(n.lineno)
+        if isinstance(n, ast.Call) and n.args:
+            f = n.func; nom = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+            shell = any(k.arg == "shell" and isinstance(k.value, ast.Constant) and k.value.value is True for k in n.keywords)
+            if nom in ("system", "popen", "getoutput", "getstatusoutput") or shell:
+                t = texte_py(n.args[0])
+                if t: shell_txt(t, n.lineno)
+    return vus
+vus, nonlus = [], []
+for f in open(sys.argv[1], "rb").read().decode("utf-8", "replace").split("\0"):
+    if not f or f.startswith("tests/") or os.path.basename(f) == "gitw.sh" or not os.path.isfile(f):
+        continue
+    try:
+        brut = open(f, "rb").read()
+    except OSError as e:
+        nonlus.append("%s (%s)" % (f, e.strerror)); continue
+    try: txt = brut.decode("utf-8")
+    except UnicodeDecodeError: txt = brut.decode("latin-1")   # un script qui n est pas en UTF-8 se lit quand même
+    premiere = txt.split("\n", 1)[0]
+    py = f.endswith(".py") or (premiere.startswith("#!") and "python" in premiere)
+    shebang_shell = premiere.startswith("#!") and re.search(r"\b(ba|z|da|k)?sh\b", premiere)
+    if not (py or f.endswith((".sh", ".bash", ".zsh", ".command")) or shebang_shell):
+        continue                           # autre interpréteur (node, ruby, perl…) : hors de la lecture
+    try:
+        if py: l = lignes_py(txt, nonlus, f)
+        elif not SHFMT: nonlus.append(f); continue
+        else: l = lignes_shell(txt, "zsh" if f.endswith(".zsh") or "zsh" in premiere else "bash", 0, nonlus, f)
+    except (SyntaxError, ValueError, RecursionError, json.JSONDecodeError) as e:
+        nonlus.append("%s (%s)" % (f, (str(e) or type(e).__name__)[:80])); continue
+    vus.extend("%s:%d" % (f, x) for x in sorted(set(l)))
+print("vu\t" + " ".join(vus))
+print("nonlu\t" + ("shfmt absent (brew install shfmt) : " if not SHFMT and nonlus else "") + " ; ".join(nonlus[:8]) + (" (+%d)" % (len(nonlus) - 8) if len(nonlus) > 8 else ""))
+PY
+}
+SF_LISTE=$(mktemp); SF=$(scripts_tag_f "$SF_LISTE"); rm -f "$SF_LISTE"
+SCRIPTS_F=$(printf '%s\n' "$SF" | sed -n 's/^vu	//p'); SF_NONLU=$(printf '%s\n' "$SF" | sed -n 's/^nonlu	//p')
+if [ -z "$SF" ]; then printf '! scripts qui déplacent une étiquette : contrôle en erreur (python3) : ce n'"'"'est pas un succès\n'
+elif [ -n "$SCRIPTS_F" ]; then echec "script(s) qui déplacent une étiquette (tag -f ou --force, que gitw.sh refuse) : $SCRIPTS_F ; poser une étiquette neuve sans -f (supprimer puis recréer, ou le numéro suivant)"
+elif [ -z "$SF_NONLU" ]; then ok "aucun script suivi ne déplace une étiquette"; fi
+[ -n "$SF_NONLU" ] && printf '! scripts non lus par le contrôle des étiquettes déplacées (ce n'"'"'est pas un succès) : %s\n' "$SF_NONLU"
+# relevé des refus de tag -f (17/11/2026, décision de Romain du 16/11 « Livrer avec relevé ») : le détecteur ci-dessus devine dans
+# le code, le journal des contrôles de ce Mac garde l'effet : chaque refus de tag -f par gitw.sh y laisse une ligne (raison
+# « tag -f », « refus » avant le 17/11). Ceux du projet depuis sa dernière étiquette se disent, quelle que soit la forme de
+# l'appel ; constat (décision 3 du lot IR : le journal vit sur la machine), jamais un succès s'il n'a pas pu être lu
+# départ : la création de l'étiquette réelle la plus récente des livrables (ou des documents) ; une étiquette légère, sans
+# date de création, prend celle de son commit
+RJ="${XDG_STATE_HOME:-$HOME/.local/state}/kapn/gardes.tsv"; RT=""; R0=0
+RP=""; for L in $LIVRABLES; do RP="$RP ${L%%:*}"; done; [ -n "$DOCS" ] && RP="$RP v"
+for p in $RP; do
+  t=$(precedente "$p"); [ -n "$t" ] || continue
+  d=$($GIT for-each-ref --format='%(taggerdate:unix)' "refs/tags/$t" 2>/dev/null); [ -n "$d" ] || d=$($GIT log -1 --format=%ct "$t" 2>/dev/null || echo 0)
+  [ "${d:-0}" -gt "$R0" ] 2>/dev/null && { R0="$d"; RT="$t"; }
+done
+if [ ! -r "$RJ" ]; then printf '! relevé des refus de tag -f non joué : journal des contrôles absent ou illisible (%s) : ce n'"'"'est pas un succès\n' "$RJ"
+elif RR=$(RJ="$RJ" R0="$R0" RAC="$RACINE" python3 -I -c '
+import calendar, os, time
+vus = []
+for l in open(os.environ["RJ"], encoding="utf-8", errors="replace"):
+    c = l.rstrip("\n").split("\t")
+    if len(c) < 7 or c[1] != "script" or c[2] != "gitw.sh tag" or c[3] != "1" or c[5] not in ("tag -f", "refus"): continue
+    if os.path.realpath(c[6]) != os.path.realpath(os.environ["RAC"]): continue
+    try: t = calendar.timegm(time.strptime(c[0], "%Y-%m-%dT%H:%M:%SZ"))
+    except ValueError: continue
+    if t >= int(os.environ["R0"] or 0): vus.append(t)
+vus.sort()
+print(len(vus), ", ".join(time.strftime("%d/%m/%Y %H:%M", time.localtime(t)) for t in vus[-5:]))' 2>/dev/null); then
+  if [ "${RR%% *}" -gt 0 ] 2>/dev/null; then
+    printf '! refus de tag -f par gitw.sh relevés au journal de ce Mac depuis %s (constat) : %s, dont le(s) dernier(s) le %s (heure de ce Mac) : un script ou une commande a voulu déplacer une étiquette ; chercher lequel, même si le contrôle des scripts ne voit rien\n' "${RT:-le début du journal}" "${RR%% *}" "${RR#* }"
+  else ok "aucun refus de tag -f relevé au journal de ce Mac depuis ${RT:-le début du journal}"; fi
+else printf '! relevé des refus de tag -f : lecture du journal en erreur (python3) : ce n'"'"'est pas un succès\n'; fi
 
 # ---------- dépôt ----------
 if [ -n "$($GIT status --short 2>/dev/null)" ]; then
@@ -1152,17 +1851,34 @@ PY
 ETIQ=""
 for L in $LIVRABLES; do
   IFS=: read -r pref journal version <<<"$L"
-  T=$(derniere "$pref"); ETIQ="$ETIQ $T"
+  T=$(derniere_liv "$pref"); ETIQ="$ETIQ $T"
   [ -z "$T" ] && { echec "aucune étiquette $pref*"; continue; }
+  # le CHANGELOG d'un livrable est un fichier écrit et suivi (16/11/2026) : un fichier généré (journal-data.js) ou non
+  # suivi par git n'en tient pas lieu, l'entrée y est écrite d'abord (document-versionne)
+  if [ -n "$journal" ] && { [ "$(basename "$journal")" = journal-data.js ] || ! $GIT ls-files --error-unmatch -- "$journal" >/dev/null 2>&1; }; then
+    echec "$journal comme CHANGELOG de $pref : fichier généré ou non suivi par git ; LIVRABLES vers le CHANGELOG.md suivi, qui reçoit l'entrée de chaque version"; journal=""
+  fi
   [ -n "$journal" ] && { grep -q "$T" "$journal" 2>/dev/null && ok "$journal mentionne $T" || echec "$journal ne mentionne pas $T"; }
   [ -n "$journal" ] && [ -f "$journal" ] && longueurs "$journal" "$T"
+  # une synthèse de série « # <préfixe>N.x — … » par majeure étiquetée du livrable (16/11/2026, document-versionne) ; les
+  # synthèses se récrivent en place, elles ne sont pas figées
+  if [ -n "$journal" ] && [ -f "$journal" ]; then
+    MAJS=$( { $GIT tag -l "$pref*" 2>/dev/null; [ -n "$CANDIDAT" ] && printf '%s\n' "$CANDIDAT"; } | PREF="$pref" python3 -I -c '
+import os, re, sys
+p = re.escape(os.environ["PREF"])
+print(" ".join(sorted({m.group(1) for l in sys.stdin if (m := re.fullmatch(p + r"(\d+)\.\d+(?:\.\d+)?", l.strip()))}, key=int)))')
+    MANQ=""; for n in $MAJS; do grep -qE "^# $(printf '%s' "$pref" | sed 's/[.[\*^$]/\\&/g')$n\.x[[:space:]]*(—|–|-)" "$journal" || MANQ="$MANQ $pref$n.x"; done
+    if [ -n "$MANQ" ]; then echec "$journal : synthèse de série absente pour$MANQ (une ligne « # ${pref}N.x — … » par majeure étiquetée, document-versionne)"
+    elif [ -n "$MAJS" ]; then ok "$journal : une synthèse de série par majeure ($(printf '%s' "$MAJS" | wc -w | tr -d ' '))"; fi
+  fi
   [ -n "$version" ] && { grep -q "$T" "$version" 2>/dev/null && ok "$version porte $T" || echec "$version ne porte pas $T"; }
   M="$T"; [ -n "$CONTEXTE_MOTIF" ] && M="$(printf "$CONTEXTE_MOTIF" "$T")"
   grep -qF -- "$M" "$CONTEXTE" 2>/dev/null && ok "$CONTEXTE à jour de $T (« $M »)" || echec "$CONTEXTE n'annonce pas « $M » — le mettre à jour en place puis le recopier dans le projet Claude"
 done
 # documents web (DOCS) : étiquettes vX.Y de document-versionne, contrôlés même sans LIVRABLES
 if [ -n "$DOCS" ]; then
-  T=$($GIT tag -l 'v[0-9]*' --sort=-v:refname 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' | head -1)
+  T=""; [[ "$CANDIDAT" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && T="$CANDIDAT"
+  [ -n "$T" ] || T=$($GIT tag -l 'v[0-9]*' --sort=-v:refname 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' | head -1)
   if [ -z "$T" ]; then echec "aucune étiquette vX.Y pour les documents : $DOCS"
   else
     case " $ETIQ " in *" $T "*) ;; *) ETIQ="$ETIQ $T"
@@ -1170,13 +1886,14 @@ if [ -n "$DOCS" ]; then
       grep -qF -- "$M" "$CONTEXTE" 2>/dev/null && ok "$CONTEXTE à jour de $T (« $M »)" || echec "$CONTEXTE n'annonce pas « $M » — le mettre à jour en place puis le recopier dans le projet Claude";;
     esac
     for D in $DOCS; do
-      if $GIT diff --quiet "$T" HEAD -- "$D" 2>/dev/null && $GIT diff --quiet HEAD -- "$D" 2>/dev/null; then ok "$D identique à l'étiquette $T"
+      if $GIT diff --quiet "$(rev "$T")" HEAD -- "$D" 2>/dev/null && $GIT diff --quiet HEAD -- "$D" 2>/dev/null; then ok "$D identique à l'étiquette $T"
       else echec "$D a changé depuis $T : étiqueter la livraison"; fi
       [ -f "$(dirname "$D")/journal.html" ] || echec "$(dirname "$D")/journal.html absent"
       J="$(dirname "$D")/journal-data.js"
       if [ ! -f "$J" ]; then echec "$J absent : journal-build.sh $D"
+      elif [ "$T" = "$CANDIDAT" ]; then note "$J : régénéré après l'étiquette $T (journal-build.sh $D), contrôlé au passage suivant"
       elif ! grep -q "\"tag\": *\"$T\"" "$J"; then echec "$J n'embarque pas $T : régénérer après l'étiquette"
-      elif [ "$(stat -c %Y "$J" 2>/dev/null || stat -f %m "$J")" -lt "$($GIT log -1 --format=%ct "$T")" ]; then echec "$J antérieur à $T : régénérer"
+      elif [ "$(stat -c %Y "$J" 2>/dev/null || stat -f %m "$J")" -lt "$($GIT log -1 --format=%ct "$(rev "$T")")" ]; then echec "$J antérieur à $T : régénérer"
       else ok "$J régénéré après $T"; fi
     done
   fi
@@ -1190,9 +1907,8 @@ if [ -n "$AVANCEMENT" ]; then
     done
     # identifiants uniques sur le registre et son archive (ARCHIVE_AVANCEMENT, 06/10/2026)
     A=""; if [ -n "$ARCHIVE_AVANCEMENT" ]; then [ -f "$ARCHIVE_AVANCEMENT" ] && A="$ARCHIVE_AVANCEMENT" || echec "$ARCHIVE_AVANCEMENT absent (archive du registre, ARCHIVE_AVANCEMENT)"; fi
-    ID='^\| [A-Z]{2,4}-[A-Z0-9]+ \|'
-    D=$(grep -hoE "$ID" "$AVANCEMENT" ${A:+"$A"} | sort | uniq -d | tr -d '| ' | tr '\n' ' ')
-    N="$(grep -cE "$ID" "$AVANCEMENT") lignes"; [ -n "$A" ] && N="$N, $A : $(grep -cE "$ID" "$A") lignes"
+    D=$(grep -hoE "$ID_LIGNE" "$AVANCEMENT" ${A:+"$A"} | sort | uniq -d | tr -d '| ' | tr '\n' ' ')
+    N="$(grep -cE "$ID_LIGNE" "$AVANCEMENT") lignes"; [ -n "$A" ] && N="$N, $A : $(grep -cE "$ID_LIGNE" "$A") lignes"
     [ -n "$D" ] && echec "$AVANCEMENT${A:+ et $A} : identifiants en double : $D" || ok "$AVANCEMENT : $N, identifiants uniques"
     L=$(grep -nE '^#+ *(Reporté|Prochaines étapes|À faire|A faire|Feuille de route|TODO)' "$CONTEXTE" 2>/dev/null | head -3 | tr '\n' ' ')
     [ -n "$L" ] && echec "$CONTEXTE tient encore une liste à faire ($L) : la reporter dans $AVANCEMENT" || ok "$CONTEXTE sans liste à faire (source unique : $AVANCEMENT)"
@@ -1244,6 +1960,25 @@ print(" ".join(fautifs), end=" " if fautifs else "")
     if [ $rc -ne 0 ]; then echec "contrôle des statuts de lots de $AVANCEMENT en erreur (python3, code $rc)"
     elif [ -n "$L" ]; then echec "statut de lot hors des mots de passation (proposé, à cadrer, préparé, en cours (JJ/MM HH:MM), reste, fait vX.Y, vX.Y.Z ou JJ/MM, abandonné) : $L"
     else ok "$AVANCEMENT : statuts des lots conformes"; fi
+    # forme des lignes (16/11/2026) : chaque ligne d'une table à identifiants du registre et de son archive a autant de
+    # cellules que son en-tête (une barre verticale dans un texte s'écrit \|, sans quoi elle coupe la cellule ; bloquant du
+    # 16/11 au 08/12/2026, puis « ! » sans échec, décision de Romain : tolérer, migration par le kit commun)
+    L=$(colonnes_registre "$AVANCEMENT" ${A:+"$A"}); rc=$?
+    if [ $rc -ne 0 ]; then echec "contrôle des colonnes du registre en erreur (python3, code $rc)"
+    elif [ -n "$L" ]; then tolere "colonnes du registre" "ligne(s) du registre dont le nombre de cellules diffère de l'en-tête : $L (une barre verticale dans un texte s'écrit \\|)"
+    else ok "$AVANCEMENT${A:+ et $A} : chaque ligne a les colonnes de son en-tête"; fi
+    # statut d'une ligne (16/11/2026, décision de Romain « Bloquant, avec migration ») : il commence par un mot que lit
+    # la vue d'avancement, ou contient « attente » ; l'archive garde sa règle des trois mots de clôture ; une ligne hors
+    # règle se migre en ajoutant le mot en tête, le reste du texte inchangé ; « ! » sans échec depuis le 08/12/2026
+    # (décision de Romain : tolérer, migration par le kit commun)
+    L=$(statut_lignes "$AVANCEMENT"); rc=$?
+    if [ $rc -ne 0 ]; then echec "contrôle du statut des lignes de $AVANCEMENT en erreur (python3, code $rc)"
+    elif [ -n "$L" ]; then tolere "statut des lignes du registre" "statut de ligne hors des mots que lit la vue (ouvert, en cours, à …, veille, conditionnel, fait, livré, abandonné, fusionné, remplacé, décidé, clos, tranché, ou « attente » dans le texte) : $L — ajouter le mot en tête, sans toucher au reste"
+    else ok "$AVANCEMENT : statut de chaque ligne lisible par la vue"; fi
+    # convention des Items (16/11/2026, décision de Romain, choix 2 : tous les projets à registre ; un écart d'un autre
+    # projet est une mise en conformité ; bloquante jusqu'au 08/12/2026, puis « ! » sans échec, décision de Romain :
+    # tolérer, migration par le kit commun)
+    S=$(registre items) || echec "contrôle de la convention des Items en erreur (python3)"; rendre "$S"
     # lignes closes restées au registre (règle « Une ligne ne disparaît jamais », 05/12/2026) : avec ARCHIVE_AVANCEMENT,
     # une ligne fait, abandonnée ou fusionnée descend dans l archive par le commit qui la ferme, sauf tant que son lot
     # (colonne Lot) est encore ouvert dans la table des lots ; sans table des lots, chaque demande tient lieu de lot
@@ -1361,10 +2096,6 @@ PY
     done <<< "$S"
   fi
 else note "lot suivant non contrôlé : à la clôture, passation.sh --strict --suivant <lot>"; fi
-if [ -n "$FEUILLE" ]; then
-  F=$(derniere "$FEUILLE_TAG"); ETIQ="$ETIQ $F"
-  grep -q "Statut : ${F#$FEUILLE_TAG}" "$FEUILLE" 2>/dev/null && ok "feuille de route en ${F#$FEUILLE_TAG}" || echec "l'en-tête de « $FEUILLE » n'est pas en ${F#$FEUILLE_TAG}"
-fi
 if [ -n "$INDEX_PIECES" ] && [ -f "$INDEX_PIECES" ]; then
   while IFS=$'\t' read -r num d t dossier m sha f; do
     [ -z "${num:-}" ] && continue; [ -f "$dossier/$f" ] || echec "pièce $num : fichier absent ($dossier/$f)"
@@ -1437,7 +2168,7 @@ constats_manquants(){           # écarts du bloc Constats: et de la ligne Contr
   CONTROLES="$CONTROLES" python3 - "$1" <<'PY'
 import os, re, sys
 lignes = sys.argv[1].splitlines()
-rel = next((l for l in lignes if re.match(r"^Relecture: (auteur|ciblée Sonnet|complète Opus)", l)), "")
+rel = next((l for l in lignes if re.match(r"^Relecture: (auteur|ciblée (Sonnet|Opus)|complète Opus)", l)), "")
 segs, cur, prof = [], "", 0
 for ch in rel:
     prof = max(0, prof + (ch == "(") - (ch == ")"))
@@ -1452,7 +2183,7 @@ def hors(x):                               # texte hors parenthèses
     return x
 GRAV = ("bloquant", "à corriger")
 attendu, compte, manque = dict.fromkeys(GRAV, 0), False, []
-TROIS = r"(?<![\d/])(\d+) / (\d+) / (\d+)(?![\d/])"
+TROIS = r"(?<![\d/])(\d+) / (\d+) / (\d+)(?![\d/])"   # « a / b / c », forme de passation (16/11/2026 : la forme en mots n'est plus lue)
 for k, x in enumerate(segs):               # comptes « bloquants / à corriger / mineurs » de chaque relecture
     if k == 0:
         if x.startswith("Relecture: auteur"):
@@ -1514,13 +2245,81 @@ if ctrl:
 print(" ; ".join(manque), end="")
 PY
 }
+# commit étiqueté (16/11/2026 ; bloquant, commits étiquetés datés depuis ETIQUETTE_REL_DEPUIS ; toléré pour une étiquette posée avant ETIQUETTE_REL_TOLERE) : une contre-vérification si et seulement
+# si une relecture compte des bloquants ou des « à corriger » ; une majeure (vN.0 ou vN.0.0) relue « complète Opus » ; aucune relecture
+# « auteur », niveau retiré du barème (décision de Romain du 09/12/2026 : un vérificateur indépendant en contexte neuf) ;
+# un intervalle qui touche une interface livrée (.html, .css, .js hors de dev/ et tests/) jamais relu « auteur » ; ces deux
+# dernières règles, « auteur » hors interface et interface relue au moins « ciblée Opus », pour une étiquette posée à partir de
+# ETIQUETTE_BAREME_OPUS seulement (avant, elles n'existaient pas : rien dit)
+ETIQUETTE_REL_DEPUIS=1794826800 # 16/11/2026 12:00 heure de Paris
+# étiquette posée avant la publication de ce contrôle aux dépôts suivis (08/12/2026 16:42 heure de Paris, décision de Romain du
+# 08/12 à 22:56, « Tolérer avant le 08/12 16h42 ») : un écart se signale par tolere() (« ! », journal), une étiquette posée ne se
+# reprenant pas ; après, échec ; FORME_STRICTE=1 refuse aussi les plus anciennes (le harnais)
+ETIQUETTE_REL_TOLERE=1796744520 # 08/12/2026 16:42 heure de Paris
+ETIQUETTE_BAREME_OPUS=1796796300 # 09/12/2026 07:05 heure de Paris : décision de Romain, « aligner » (barème sans « auteur »)
+posee(){                        # $1 étiquette, $2 date de son commit : date de pose de l'étiquette (borne ETIQUETTE_REL_TOLERE) ;
+                                #   l'étiquette à poser (--etiquette) : maintenant ; une annotée : sa création ; une légère, sans
+                                #   date de création : celle de son commit (limite)
+  if [ -n "$CANDIDAT" ] && [ "$1" = "$CANDIDAT" ]; then date +%s; return; fi
+  local d; d=$($GIT for-each-ref --format='%(taggerdate:unix)' "refs/tags/$1" 2>/dev/null); echo "${d:-$2}"
+}
+releve_ecarts(){                # $1 corps du commit, $2 étiquette, $3 fichiers touchés depuis l'étiquette précédente du même
+                                #   livrable, $4 cette étiquette précédente (vide : première version, jamais « majeure »),
+                                #   $5 « 1 » si l'étiquette est posée à partir de ETIQUETTE_BAREME_OPUS (règles du 09/12/2026)
+  python3 -I - "$1" "$2" "$3" "${4:-}" "${5:-}" <<'PY'
+import re, sys
+corps, etiq, fichiers, avant = sys.argv[1], sys.argv[2], [f for f in sys.argv[3].split("\n") if f], sys.argv[4]
+apres = sys.argv[5] == "1"
+rel = next((l for l in corps.splitlines() if re.match(r"^Relecture: (auteur|ciblée (Sonnet|Opus)|complète Opus)", l)), "")
+segs, cur, prof = [], "", 0
+for ch in rel:
+    prof = max(0, prof + (ch == "(") - (ch == ")"))
+    if ch == ";" and prof <= 0:
+        segs.append(cur.strip()); cur = ""
+    else:
+        cur += ch
+segs = [x for x in segs + [cur.strip()] if x]
+def hors(x):
+    while re.search(r"\([^()]*\)", x):
+        x = re.sub(r"\([^()]*\)", "", x)
+    return x
+TROIS = r"(?<![\d/])(\d+) / (\d+) / (\d+)(?![\d/])"   # « a / b / c », forme de passation (16/11/2026)
+graves, cv, lu = 0, False, False
+for k, x in enumerate(segs):
+    t = x[len("Relecture: "):] if k == 0 else x
+    if t.startswith("contre-vérification"):
+        cv = True; continue
+    if not (k == 0 or re.match(r"(ciblée (Sonnet|Opus)|complète Opus)\b", t)):
+        continue                           # une relecture « auteur » qui compte ses constats compte aussi
+    m = re.search(TROIS, hors(t))
+    if m:
+        lu = True; graves += int(m[1]) + int(m[2])
+out = []
+if lu and graves and not cv:
+    out.append("la relecture compte %d bloquant(s) ou « à corriger » sans segment « contre-vérification »" % graves)
+if lu and not graves and cv:
+    out.append("segment « contre-vérification » alors que la relecture ne compte ni bloquant ni « à corriger »")
+if rel and avant and re.search(r"(?<![\d.])\d+\.0(\.0)?$", etiq) and (not rel.startswith("Relecture: complète Opus")
+                                                                       or re.match(r"Relecture: complète Opus\s*\(\s*ciblée", rel)):
+    out.append("version majeure %s relue autrement que « complète Opus »" % etiq)   # « complète Opus (ciblée) » : forme de transition
+                                           #   d'une relecture ciblée (barème de passation, 09/12/2026)
+iface = [f for f in fichiers if re.search(r"\.(html|css|js)$", f) and not re.match(r"(dev|tests?)/", f)]
+if iface and rel.startswith("Relecture: auteur"):
+    out.append("intervalle qui touche une interface livrée (%s) relu « auteur »" % ", ".join(iface[:3]))
+elif apres and rel.startswith("Relecture: auteur"):
+    out.append("relue « auteur », niveau retiré du barème le 09/12/2026 (au moins « ciblée Opus » dès qu'un critère se juge)")
+if iface and apres and rel.startswith("Relecture: ciblée Sonnet"):
+    out.append("intervalle qui touche une interface livrée (%s) relu « ciblée Sonnet » (au moins « ciblée Opus »)" % ", ".join(iface[:3]))
+print(" ; ".join(out), end="")
+PY
+}
 for T in $ETIQ; do
-  B=$($GIT log -1 --format=%B "$T" 2>/dev/null)
-  R=$(printf '%s\n' "$B" | grep -m1 -E '^Relecture: (auteur|ciblée Sonnet|complète Opus)')
-  D=$($GIT log -1 --format=%ct "$T" 2>/dev/null || echo 0)
+  B=$($GIT log -1 --format=%B "$(rev "$T")" 2>/dev/null)
+  R=$(printf '%s\n' "$B" | grep -m1 -E '^Relecture: (auteur|ciblée (Sonnet|Opus)|complète Opus)')
+  D=$($GIT log -1 --format=%ct "$(rev "$T")" 2>/dev/null || echo 0)
   if [ -z "$R" ]; then
     if [ "$D" -lt "$RELECTURE_DEPUIS" ]; then note "$T antérieure à la ligne Relecture (01/10/2026)"
-    else echec "$T : pas de ligne « Relecture: auteur | ciblée Sonnet | complète Opus — mesure » dans son commit (barème de passation)"; fi
+    else echec "$T : pas de ligne « Relecture: ciblée Opus | ciblée Sonnet | complète Opus — mesure » dans son commit (barème de passation)"; fi
   elif [ "$D" -lt "$MESURE_DEPUIS" ]; then ok "$T : $R"
   elif ! M=$(mesure_manquante "$R" "$([ "$D" -ge "$CHEF_APPELS_DEPUIS" ] && echo 1)"); then echec "$T : contrôle de la mesure en erreur (python3)"
   else
@@ -1532,13 +2331,28 @@ for T in $ETIQ; do
     elif [ -z "$C" ]; then ok "$T : bloc Constats conforme${CONTROLES:+, contrôles listés}"
     else echec "$T : $C (règle « Constats » de passation)"; fi
   fi
+  if [ -n "$R" ] && [ "$D" -ge "$ETIQUETTE_REL_DEPUIS" ]; then
+    AVT=""; for L in $LIVRABLES; do p="${L%%:*}"; r="${T#"$p"}"; [ "$r" != "$T" ] && [[ "$r" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && \
+      AVT=$($GIT tag -l "$p*" --sort=-v:refname 2>/dev/null | grep -E "^$(printf '%s' "$p" | sed 's/[.[\*^$]/\\&/g')[0-9]+\.[0-9]+(\.[0-9]+)?$" | grep -vxF -- "${CANDIDAT:-@@}" | awk -v t="$T" 'f { print; exit } $0 == t { f = 1 }' | head -1) && \
+      { [ "$T" = "${CANDIDAT:-}" ] && AVT=$(precedente "$p"); break; }; done
+    [ -z "$AVT" ] && [ -n "$DOCS" ] && [[ "$T" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && AVT=$([ "$T" = "${CANDIDAT:-}" ] && precedente v || $GIT tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' | awk -v t="$T" 'f { print; exit } $0 == t { f = 1 }')
+    FT=$([ -n "$AVT" ] && $GIT -c core.quotePath=false diff --name-only "$AVT" "$(rev "$T")" 2>/dev/null)
+    P=$(posee "$T" "$D"); AP=""; [ "$P" -ge "$ETIQUETTE_REL_TOLERE" ] && AP=1; AN=""; [ "$P" -ge "$ETIQUETTE_BAREME_OPUS" ] && AN=1
+    if ! C=$(releve_ecarts "$B" "$T" "$FT" "$AVT" "$AN"); then echec "$T : contrôle de la relecture en erreur (python3)"
+    elif [ -z "$C" ]; then ok "$T : relecture et contre-vérification conformes au barème"
+    elif [ -z "$AP" ]; then tolere "barème et contre-vérification d'une étiquette posée avant le 08/12/2026 16:42" "$T : $C (barème et contre-vérification de passation)" " — toléré (décision de Romain du 08/12/2026 : étiquette posée avant la publication de ce contrôle, le 08/12/2026 à 16:42 ; FORME_STRICTE=1 la refuse)"
+    else echec "$T : $C (barème et contre-vérification de passation)"; fi
+  fi
 done
 # passe ligne à ligne (règle « Registre d'avancement » de passation, 12/10/2026 ; contrôle du 04/11/2026) : le commit étiqueté
 # porte un bloc « Registre: », une ligne par item de chaque lot passé à « fait <étiquette> » et par lot, dont le verdict
 # s'accorde au statut ; l'archive ne porte que des lignes closes. Lot d'étude : le commit qui écrit « fait JJ/MM »
 if [ -n "$AVANCEMENT" ] && [ -f "$AVANCEMENT" ]; then
+  # arrivée dans le projet de la règle de l'archive close (16/11/2026) : premier commit du script qui porte sa marque ;
+  # ne pas la reformuler (repère ARCHIVE-CLOS-1)
+  AC0=$($GIT log --reverse --format=%H -S'repère ARCHIVE-CLOS-1' -- "$ICI/$(basename "$0")" 2>/dev/null | head -1)
   for T in $ETIQ; do
-    [ "$($GIT log -1 --format=%ct "$T" 2>/dev/null || echo 0)" -ge "$REGISTRE_DEPUIS" ] || continue
+    [ "$($GIT log -1 --format=%ct "$(rev "$T")" 2>/dev/null || echo 0)" -ge "$REGISTRE_DEPUIS" ] || continue
     S=$(registre etiquette "$T") || echec "$T : contrôle du bloc Registre en erreur (python3)"; rendre "$S"
   done
   S=$(registre etudes) || echec "contrôle des lots d'étude en erreur (python3)"; rendre "$S"
@@ -1550,6 +2364,177 @@ fi
 # section « Savoir » du contexte (06/11/2026) : étude close sans ligne, pièce plus récente que sa ligne, forme ; « ! » sans échec
 if [ -n "$CONTEXTE" ] && [ -f "$CONTEXTE" ]; then
   S=$(registre savoir) || echec "contrôle de la section « Savoir » en erreur (python3)"; rendre "$S"
+fi
+# ---------- contrôles armés (15/11/2026 ; fiches : gardes/ du dépôt des sources des skills) ----------
+# aucun identifiant du registre ni de son archive ne disparaît depuis l'étiquette précédente (bloquant ; une ligne close
+# descend à l'archive, une ligne fusionnée garde son identifiant)
+if [ -n "$AVANCEMENT" ] && [ -f "$AVANCEMENT" ]; then
+  P=""; for L in $LIVRABLES; do P=$(precedente "${L%%:*}"); [ -n "$P" ] && break; done
+  [ -z "$P" ] && [ -n "$DOCS" ] && P=$(precedente v)
+  if [ -n "$P" ]; then
+    AVANT=$( { $GIT show "$P:$AVANCEMENT" 2>/dev/null; [ -n "$ARCHIVE_AVANCEMENT" ] && $GIT show "$P:$ARCHIVE_AVANCEMENT" 2>/dev/null; } | grep -oE "$ID_LIGNE" | tr -d '| ' | sort -u)
+    MAINT=$( { cat "$AVANCEMENT"; [ -n "$ARCHIVE_AVANCEMENT" ] && [ -f "$ARCHIVE_AVANCEMENT" ] && cat "$ARCHIVE_AVANCEMENT"; } | grep -oE "$ID_LIGNE" | tr -d '| ' | sort -u)
+    PERDUS=$(comm -23 <(printf '%s\n' "$AVANT") <(printf '%s\n' "$MAINT") | grep . | tr '\n' ' ')
+    if [ -n "$PERDUS" ]; then echec "identifiants disparus du registre${ARCHIVE_AVANCEMENT:+ et de son archive} depuis $P : $PERDUS(une ligne ne disparaît jamais : fait, abandonné ou fusionné → ID)"
+    else ok "aucun identifiant du registre disparu depuis $P ($(printf '%s\n' "$AVANT" | grep -c .) à $P)"; fi
+  else note "aucune étiquette précédente : disparition des identifiants du registre non contrôlée"; fi
+  # forme d'un identifiant neuf (16/11/2026) : la première cellule d'une ligne d'une table à identifiants du registre ou
+  # de son archive, absente avant l'arrivée de cette règle dans le projet (parent du premier commit qui pose ce script
+  # avec la marque ci-dessous ; script pas encore commité : le dernier commit), a la forme de passation, un préfixe de 2 à
+  # 4 capitales, un tiret et un numéro (bloquant) ; un identifiant plus ancien ne se renomme pas et passe ; toute cellule
+  # est lue, même hors du motif des autres contrôles, qui sinon ne la verraient pas
+  # marque de la règle, cherchée dans l'histoire du script : ne pas la reformuler (repère FORME-ID-1)
+  C0=$($GIT log --reverse --format=%H -S'repère FORME-ID-1' -- "$ICI/$(basename "$0")" 2>/dev/null | head -1)
+  if [ -n "$C0" ]; then R0=$($GIT rev-parse -q --verify "$C0^" 2>/dev/null); else R0=$($GIT rev-parse -q --verify HEAD 2>/dev/null); fi
+  ANCIENS=$( [ -n "$R0" ] && { $GIT show "$R0:$AVANCEMENT" 2>/dev/null; [ -n "$ARCHIVE_AVANCEMENT" ] && $GIT show "$R0:$ARCHIVE_AVANCEMENT" 2>/dev/null; } | premieres_cellules)
+  TOUS=$( { cat "$AVANCEMENT"; [ -n "$ARCHIVE_AVANCEMENT" ] && [ -f "$ARCHIVE_AVANCEMENT" ] && cat "$ARCHIVE_AVANCEMENT"; } | premieres_cellules)
+  MAL=$(LC_ALL=C comm -13 <(printf '%s\n' "$ANCIENS") <(printf '%s\n' "$TOUS") | grep . | grep -vE '^[A-Z]{2,4}-[0-9]+$' | tr '\n' ' ')
+  if [ -n "$MAL" ]; then echec "identifiant(s) neuf(s) hors de la forme de passation (un préfixe de 2 à 4 capitales, un tiret et un numéro) : $MAL"
+  else ok "identifiants neufs depuis l'arrivée de la règle à la forme de passation"; fi
+fi
+# chaque étiquette suit la précédente (bloquant ; ETIQUETTE_SAUTS : exceptions nommées) ; trois niveaux depuis le 27/11/2026
+# (document-versionne § 2 : une majeure remet la mineure à zéro, une mineure le correctif ; un correctif nul ne s'écrit pas,
+# mais vX.Y.0 et vX.0.0 restent admis : séries déjà posées ainsi, par exemple blnt-opt) :
+# vX.Y.(Z+1) après vX.Y.Z (vX.Y vaut vX.Y.0), vX.(Y+1)[.0] après vX.Y.Z, v(X+1).0[.0] après vX.Y.Z
+PREFS_NUM=""; for L in $LIVRABLES; do PREFS_NUM="$PREFS_NUM ${L%%:*}"; done
+[ -n "$DOCS" ] && case " $PREFS_NUM " in *" v "*) ;; *) PREFS_NUM="$PREFS_NUM v";; esac
+for p in $PREFS_NUM; do
+  N=$(derniere_liv "$p"); P=$(precedente "$p")
+  [ "$N" = "$P" ] && P=$($GIT tag -l "$p*" --sort=-v:refname 2>/dev/null | grep -E "^$(printf '%s' "$p" | sed 's/[.[\*^$]/\\&/g')[0-9]+\.[0-9]+(\.[0-9]+)?$" | sed -n 2p)
+  rn="${N#"$p"}"; rp="${P#"$p"}"
+  [ -n "$P" ] && [[ "$rp" =~ ^([0-9]+)\.([0-9]+)(\.([0-9]+))?$ ]] || continue
+  A=${BASH_REMATCH[1]}; B=${BASH_REMATCH[2]}; C=${BASH_REMATCH[4]:-0}
+  [[ "$rn" =~ ^([0-9]+)\.([0-9]+)(\.([0-9]+))?$ ]] || continue
+  X=${BASH_REMATCH[1]}; Y=${BASH_REMATCH[2]}; Z=${BASH_REMATCH[4]:-0}
+  if { [ "$X" -eq "$A" ] && [ "$Y" -eq "$B" ] && [ "$Z" -eq $((C + 1)) ]; } || { [ "$X" -eq "$A" ] && [ "$Y" -eq $((B + 1)) ] && [ "$Z" -eq 0 ]; } \
+     || { [ "$X" -eq $((A + 1)) ] && [ "$Y" -eq 0 ] && [ "$Z" -eq 0 ]; }; then ok "$N suit $P"
+  elif case " $ETIQUETTE_SAUTS " in *" $N "*) true;; *) false;; esac; then ok "$N après $P : saut admis (ETIQUETTE_SAUTS)"
+  else echec "$N ne suit pas $P (attendu ${p}${A}.${B}.$((C + 1)), ${p}${A}.$((B + 1)) ou ${p}$((A + 1)).0 ; renumérotation décidée : ETIQUETTE_SAUTS de passation.conf)"; fi
+done
+# dépôts distants déclarés (bloquant, 16/11/2026) : un dépôt distant voulu se nomme dans DEPOTS_DISTANTS ; tout autre peut
+# recevoir le travail d'une session sans que rien ne le dise. origin non déclaré dont chaque adresse, de lecture et
+# d'envoi, est sur GitHub (https://github.com/…, git@github.com:…, ssh://git@github.com/…) : toléré (tolere(), décision
+# de Romain du 08/12/2026)
+origin_github(){
+  local u n=0
+  while IFS= read -r u; do [ -n "$u" ] || continue; n=$((n + 1))
+    [[ "$u" =~ ^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)[^/]+/[^/]+$ ]] || return 1
+  done < <({ $GIT remote get-url --all origin; $GIT remote get-url --push --all origin; } 2>/dev/null)
+  [ "$n" -gt 0 ]
+}
+if DIST=$($GIT remote 2>/dev/null); then
+  NON=""; TOL=""; for r in $DIST; do case " $DEPOTS_DISTANTS " in *" $r "*) ;; *)
+    if [ "$r" = origin ] && origin_github; then TOL="$TOL $r"; else NON="$NON $r"; fi;; esac; done
+  [ -n "$TOL" ] && tolere "dépôts distants : origin GitHub non déclaré" "dépôt distant origin (GitHub) non déclaré : le nommer dans DEPOTS_DISTANTS de passation.conf"
+  if [ -n "$NON" ]; then echec "dépôt(s) distant(s) non déclaré(s) :$NON (un dépôt distant voulu se nomme dans DEPOTS_DISTANTS de passation.conf)"
+  elif [ -n "$TOL" ]; then :
+  elif [ -n "$DIST" ]; then ok "dépôts distants déclarés : $(printf '%s ' $DIST)"
+  else ok "aucun dépôt distant"; fi
+else echec "dépôts distants non lus (git remote en erreur) : non contrôlés, donc refusés"; fi
+# chemins cités entre accents graves par le CLAUDE.md du dépôt (constat, 16/11/2026) : un chemin du dépôt absent se dit ; un
+# mot sans dossier absent de la racine est un nom ; un chemin à variable ($…) ou une adresse web se saute ; un chemin du
+# poste (~/…) absent dépend de la machine. Constat : une étude cite à bon droit un fichier retiré
+if [ -n "${CLAUDE_MD:-}" ] && [ -f "$CLAUDE_MD" ]; then
+  CM=$(chemins_claude "$CLAUDE_MD" "$RACINE")
+  if [ -z "$CM" ]; then printf '! chemins du %s non contrôlés (lecture en erreur) : ce n'"'"'est pas un succès\n' "$CLAUDE_MD"
+  elif [ -n "${CM#*	}" ]; then printf '! %s : chemin(s) cité(s) absent(s) (constat) : %s\n' "$CLAUDE_MD" "${CM#*	}"
+  else ok "$CLAUDE_MD : ${CM%%	*} chemin(s) cité(s), tous présents"; fi
+fi
+# chaque commande de hook déclarée vise un fichier qui existe (constat, son objet est la machine : réglages global, du
+# projet, local et fichier géré ; un hook dont le fichier manque se coupe sans autre bruit qu'une notice) ; 16/11/2026
+HOOKS_ABSENTS=$(python3 -I - "$RACINE" <<'P'
+import json, os, shlex, sys
+r = sys.argv[1]
+fichiers = [os.path.expanduser("~/.claude/settings.json"), os.path.join(r, ".claude/settings.json"),
+            os.path.join(r, ".claude/settings.local.json")]
+# fichier géré : macOS, Linux ; PASSATION_FICHIER_GERE le remplace (essais, pour ne pas lire celui de la machine)
+fichiers += [os.environ["PASSATION_FICHIER_GERE"]] if "PASSATION_FICHIER_GERE" in os.environ else \
+            ["/Library/Application Support/ClaudeCode/managed-settings.json", "/etc/claude-code/managed-settings.json"]
+n, absents, illisibles = 0, [], []
+for f in fichiers:
+    if not os.path.isfile(f): continue
+    try: d = json.load(open(f, encoding="utf-8"))
+    except (OSError, ValueError): illisibles.append(f); continue
+    h_ = d.get("hooks") if isinstance(d, dict) else None
+    if h_ is not None and not isinstance(h_, dict): illisibles.append(f + " (hooks n'est pas un objet)"); continue
+    for groupes in (h_ or {}).values():
+        for g in groupes if isinstance(groupes, list) else []:
+            for h in g.get("hooks", []) if isinstance(g, dict) else []:
+                c = h.get("command", "") if isinstance(h, dict) and h.get("type") == "command" else ""
+                if not c: continue
+                n += 1
+                try: mots = shlex.split(c)
+                except ValueError: mots = c.split()
+                for m in mots:
+                    p = os.path.expanduser(os.path.expandvars(m.replace("$CLAUDE_PROJECT_DIR", r)))
+                    if "/" in p and "$" not in p and not os.path.exists(p): absents.append(f"{p} ({os.path.basename(f)})")
+print(n, "|", " ; ".join(absents), "|", " ; ".join(illisibles))
+P
+)
+HN=${HOOKS_ABSENTS%%|*}; HR=${HOOKS_ABSENTS#*|}; HA=${HR%%|*}; HI=${HR#*|}
+HA=$(printf '%s' "$HA" | sed 's/^ *//;s/ *$//'); HI=$(printf '%s' "$HI" | sed 's/^ *//;s/ *$//')
+if [ -z "$HOOKS_ABSENTS" ]; then printf '! commandes de hook non contrôlées (lecture des réglages en erreur) : ce n'"'"'est pas un succès\n'
+elif [ -n "$HA" ] || [ -n "$HI" ]; then
+  M="${HA:+fichier visé absent : $HA}"; [ -n "$HI" ] && M="${M:+$M ; }réglages illisibles : $HI"
+  printf '! commandes de hook (constat) : %s\n' "$M"
+else ok "commandes de hook : ${HN% } déclarée(s), chaque fichier visé présent"; fi
+# contrôles de clôture : avant d'étiqueter (--etiquette) et au relais (--suivant), jamais à un --strict de reprise
+if [ -n "$CANDIDAT$SUIVANT" ]; then
+  # secret dans l'historique (bloquant, même quand gitleaks n'a pas pu tourner : un secret poussé ne se rattrape plus)
+  if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks git --redact --no-banner --log-level error . >/dev/null 2>&1; rc=$?
+    case $rc in 0) ok "gitleaks : aucun secret dans l'historique";;
+      1) echec "gitleaks : secret dans l'historique (détail : gitleaks git --redact .) : le retirer avant toute poussée";;
+      *) echec "gitleaks en erreur (code $rc) : historique non contrôlé, donc refusé";; esac
+  else echec "gitleaks absent : historique non contrôlé, donc refusé (brew install gitleaks)"; fi
+  # tamis des mémoires de Claude Code (constat : son objet est hors du dépôt)
+  V="${OUTILS:-.}/verifier-memoires.sh"
+  if [ -f "$V" ]; then
+    SV=$(bash "$V" --depot "$RACINE" 2>&1); CV=$?
+    if [ "$CV" -ne 0 ]; then printf '! tamis des mémoires : à reprendre (constat, code %s) : %s\n' "$CV" "$(printf '%s' "$SV" | grep -E '^(✗|!)' | head -3 | tr '\n' ' ')"
+    elif printf '%s' "$SV" | grep -q 'rien à contrôler'; then printf '! tamis des mémoires non joué : %s\n' "$(printf '%s' "$SV" | grep 'rien à contrôler' | head -1 | sed 's/^· //')"
+    else ok "tamis des mémoires : $(printf '%s' "$SV" | tail -1 | sed 's/^✓ //')"
+      printf '%s\n' "$SV" | grep -E '^!' | sed 's/^/    /'; fi
+  else printf '! tamis des mémoires non joué : %s absent\n' "$V"; fi
+  # une branche et un arbre de travail (constat, 16/11/2026) : une branche de plus ou un arbre de travail séparé garde du
+  # travail hors du dépôt que la clôture juge ; un reste à ranger, jamais une faute à coup sûr
+  NB=$($GIT for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null | grep -c .)
+  NW=$($GIT worktree list --porcelain 2>/dev/null | grep -c '^worktree ')
+  if [ "${NB:-0}" -gt 1 ] || [ "${NW:-0}" -gt 1 ]; then
+    printf '! branches et arbres de travail (constat) : %s branche(s), %s arbre(s) de travail : le travail hors de la branche courante n'"'"'est pas jugé (git branch, git worktree list)\n' "$NB" "$NW"
+  else ok "une branche, un arbre de travail"; fi
+fi
+# contrôles de l'intervalle depuis l'étiquette précédente (16/11/2026), à --etiquette seulement : entrée de CHANGELOG due
+# quand un chemin livré bouge (échec) ; fichiers en ajout seul (observation) ; textes de règles, registre et porteurs
+# (constats). Sortie : lignes « ok|ko|note|signal|obs<TAB>texte » lues par rendre()
+if [ -n "$CANDIDAT" ]; then
+  PI=""; for L in $LIVRABLES; do p="${L%%:*}"; r="${CANDIDAT#"$p"}"; [ "$r" != "$CANDIDAT" ] && PI=$(precedente "$p") && break; done
+  [ -z "$PI" ] && [ -n "$DOCS" ] && PI=$(precedente v)
+  if [ -z "$PI" ]; then note "aucune étiquette précédente : contrôles de l'intervalle non joués"
+  else
+    S=$(CANDIDAT="$CANDIDAT" PI="$PI" LIVRABLES="$LIVRABLES" AV="$AVANCEMENT" AR="$ARCHIVE_AVANCEMENT" LOTS_DIR="${LOTS%/}" \
+        AJOUT_SEUL="$AJOUT_SEUL" REECRITURES="$REECRITURES" CHANGELOG_HORS="$CHANGELOG_HORS" ENTRETIEN="$ENTRETIEN" \
+        REGLES_FICHIERS="$REGLES_FICHIERS" PORTEURS="$PORTEURS" ARCHITECTURE="$ARCHITECTURE" COMPOSANTS="$COMPOSANTS" \
+        GITCMD="$GIT" intervalle); rc=$?
+    [ $rc -eq 0 ] || echec "contrôles de l'intervalle depuis $PI en erreur (python3, code $rc)"
+    rendre "$S"
+  fi
+fi
+if [ -n "$CANDIDAT" ]; then
+  if [ -z "$TESTS" ]; then printf '! suite de tests non contrôlée (TESTS vide dans passation.conf) : ce n'"'"'est pas un succès\n'
+  elif [ $ko -ne 0 ] && ! [ -f "$(suite_fichier)" ]; then note "suite de tests non lancée : l'étiquette est déjà refusée par les échecs ci-dessus"
+  else
+    f=$(suite_fichier); deja=0; [ -f "$f" ] && deja=1; k0=$($GIT rev-parse 'HEAD^{tree}' 2>/dev/null)
+    c=$(suite)
+    q=""; [ $deja -eq 1 ] && q=", verdict gardé pour cet arbre"
+    # un arbre changé pendant la passe (un commit, par exemple) : la suite n'a pas joué en entier celui qui serait
+    # étiqueté (17/11/2026)
+    [ "$($GIT rev-parse 'HEAD^{tree}' 2>/dev/null)" = "$k0" ] || c=arbre
+    case "$c" in arbre) echec "suite de tests ($TESTS) : arbre changé pendant la passe, étiquette refusée : relancer sur l'arbre à étiqueter";;
+      0) ok "suite de tests ($TESTS) : verte$q";;
+      2) printf '! suite de tests (%s) : constat de la machine, code 2%s : %s.log\n' "$TESTS" "$q" "$f";;
+      *) echec "suite de tests ($TESTS) : faute du dépôt, code $c$q : $f.log";; esac
+  fi
 fi
 printf '  étiquettes :%s\n' "$ETIQ"
 # revue des motifs (règle de passation, 10/10/2026) : due toutes les REVUE_MOTIFS étiquettes livrées
@@ -1568,7 +2553,7 @@ for l in sys.stdin:
     c = l.split()
     if rx and len(c) >= 2 and rx.match(c[0]) and int(c[-1]) >= int(os.environ["DEPUIS"]):
         n += 1
-        if c[0].endswith(".0"):
+        if re.search(r"(?<![0-9.])[0-9]+\.0(\.0)?$", c[0]):   # majeure : vN.0 ou vN.0.0, jamais vX.Y.0
             majeures.append(c[0])
 print(n, " ".join(majeures))')
   MAJ_SANS=${N#* }; N=${N%% *}
@@ -1580,30 +2565,40 @@ print(n, " ".join(majeures))')
 fi
 annexes
 
+if [ -n "$CANDIDAT" ]; then occasion "passation.sh --etiquette"; elif [ -n "$SUIVANT" ] && [ $STRICT -eq 1 ]; then occasion "passation.sh --strict --suivant"
+elif [ -n "$SUIVANT" ]; then occasion "passation.sh --suivant"
+elif [ $STRICT -eq 1 ]; then occasion "passation.sh --strict"; else occasion "passation.sh"; fi
 [ $ko -eq 0 ] && echo "Passation prête." || { echo "Passation incomplète."; [ $STRICT -eq 1 ] && exit 1; }
 exit 0
 
 # ---- exemple de passation.conf (racine du dépôt) ----
 # PROJET="Exemple"
-# GIT="commun/outils/gitw.sh"
-# CONTEXTE="commun/orientation.md"
-# FEUILLE="commun/Feuille de route.md"
+# GIT="dev/outils/gitw.sh"        (outils dans dev/outils/ ou outils/)
+# CONTEXTE="dev/CONTEXTE.md"       (contexte dans dev/ ; CONTEXTE_MOTIF par défaut 'étiquette **%s**')
 # LIVRABLES="app-v:app/CHANGELOG.md:app/config/settings.py"
 # DOCS=""                          (ex. "comparatif.html" : document web et son journal-data.js)
-# AVANCEMENT="commun/avancement.md"
-# ARCHIVE_AVANCEMENT=""          (ex. "commun/avancement-clos.md" : lignes closes du registre, identifiants uniques sur les deux, aucune ligne close restée au registre hors lot ouvert)
+# AVANCEMENT="dev/AVANCEMENT.md"  (registre exigé)
+# ARCHIVE_AVANCEMENT=""          (ex. "dev/AVANCEMENT-clos.md" : lignes closes du registre, identifiants uniques sur les deux, aucune ligne close restée au registre hors lot ouvert)
 # LISTES_PERMISES=""             (fichiers autorisés à tenir des cases à cocher, exception nommée)
 # CITES=""                       (ex. "dev/methode/" : annexes des skills tenues dans le dépôt, contrôlées par --annexes)
 # CONTROLES=""                   (ex. "différentiel sonde fuzz" : résultat de chacun exigé dans la ligne « Contrôles: » du commit étiqueté)
 # REVUE_MOTIFS=10               (revue des motifs due toutes les 10 étiquettes depuis la dernière étiquette revue-motifs-…, et après une majeure livrée sans revue ; 0 : non suivie)
 # LOTS="dev/lots"                (dossier des cahiers de lots : --suivant, vue d'avancement)
 # VUE_PORT=""                    (ex. 8850 : force le port de la vue d'avancement, sinon calculé depuis PROJET ; renseigné, ses copies sont requises)
-# OUTILS=""                      (ex. "commun/outils" : dossier d'outils hors de dev/outils/ et outils/)
 # SKILLS_SOURCE=""               (ex. "skills" : le dépôt est la source de ses skills, contrôlées là plutôt que dans la copie installée)
+# TESTS=""                       (ex. "tests/tout.sh" : suite jouée avant d'étiqueter, verdict gardé par arbre ; vide : « non contrôlée »)
+# ETIQUETTE_SAUTS=""             (ex. "v3.0" : étiquettes admises hors de la suite vX.Y → vX.Y+1 ou vX+1.0)
+# NOMS_SECRETS_PERMIS=""         (ex. ".npmrc" : fichiers suivis à dessein malgré un nom de secret, lus par le hook de commit ; exception nommée, fichier par fichier)
+# DEPOTS_DISTANTS=""             (ex. "origin" : dépôts distants voulus ; tout autre fait échouer chaque passe, origin sur GitHub excepté : « ! »)
+# FORME_STRICTE=""               (ex. "1" : les contrôles de forme tolérés le 08/12/2026 refusent, au lieu de « ! »)
+# AJOUT_SEUL=""  REECRITURES=""  (ex. "references/historique.md", "v2.4" : fichiers en ajout seul ; étiquettes à réécriture décidée)
+# CHANGELOG_HORS=""              (ex. "data/" : chemins hors du livré pour l'entrée due quand un chemin bouge)
+# ENTRETIEN=""  REGLES_FICHIERS="" (ex. "skills/*/SKILL.md" : règle d'entretien ; fichiers de règles au-delà de CLAUDE.md et .claude/rules/)
+# PORTEURS=".claude/"  ARCHITECTURE=""  COMPOSANTS="" (porteurs de gestes à risque ; page d'architecture et composants qu'elle décrit)
 # REPRISE=""                     (ex. "python3 -I outils/veille.py etat" : commande de reprise, code 1 = geste dû ; échec sans --strict, « ! » sous --strict)
 # LIGNE_MAX=""                   (ex. 4000 : lignes du registre plus longues signalées, sans échec)
 # VOISINES_OCTETS=50000          (--voisines : en dessous, le registre se lit en entier)
 # SAVOIR_LIGNES=60  SAVOIR_CAR=300   (section « Savoir » du contexte : plafonds signalés, sans échec ; 0 : non contrôlé ; non numérique ou négatif : échec)
-# INDEX_PIECES="commun/pieces.index"
+# INDEX_PIECES="dev/pieces.index"
 # Les règles propres au projet vont dans le CLAUDE.md du dépôt (PROMPT, REGLES et DEPOT, clés du fichier de reprise retiré
-# le 12/10/2026, ne sont plus lues : signalées tant qu'elles restent).
+# le 12/10/2026, ne sont plus lues : refusées depuis le 16/11/2026, comme FEUILLE et FEUILLE_TAG ; OUTILS, refusée aussi, est tolérée depuis le 08/12/2026).
