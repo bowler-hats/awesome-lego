@@ -10,32 +10,68 @@ concurrency:
   group: release
   queue: max   # each push of a version tags its own commit: a dropped run would leave a version without its tag
 jobs:
-  release:
+  # The notes come from CHANGELOG.md through a script of the repository: built here, without any write permission; the
+  # job "release" only tags and publishes them, with gh in run: steps (no script of the repository, no checkout).
+  notes:
     runs-on: ubuntu-latest
     timeout-minutes: 5   # about 10 seconds
     permissions:
-      contents: write
+      contents: read   # reads the list of releases; writes nowhere
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Tag and GitHub release from CHANGELOG.md
+      - name: Notes of this version and of earlier releases, from CHANGELOG.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
+          mkdir -p out/notes
           v="v$(tr -d '[:space:]' < VERSION)"
+          echo "$v" > out/version.txt
+          python3 scripts/release_notes.py section "$v" > out/notes.md || rm -f out/notes.md   # the job "release" says it if needed
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp > releases.json
+          python3 scripts/release_notes.py stale releases.json out/notes > out/stale.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: out/
+          retention-days: 1
+  release:
+    needs: notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5   # a few seconds
+    permissions:
+      contents: write   # the only job that can write: no checkout, no script of the repository, names checked before use
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release
+      - name: Tag and GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: ${{ runner.temp }}/release
+        run: |
+          set -euo pipefail
+          tag='^v[0-9]+\.[0-9]+(\.[0-9]+)?$'
+          v=$(cat "$NOTES/version.txt")
+          [[ "$v" =~ $tag ]] || { echo "::error::not a version: $v"; exit 1; }
           if gh release view "$v" >/dev/null 2>&1; then echo "$v already released"; exit 0; fi
-          python3 scripts/release_notes.py section "$v" > notes.md
-          gh release create "$v" --target "$GITHUB_SHA" --title "$v" --notes-file notes.md
+          [ -s "$NOTES/notes.md" ] || { echo "::error::No CHANGELOG section for $v"; exit 1; }
+          gh release create "$v" --target "$GITHUB_SHA" --title "$v" --notes-file "$NOTES/notes.md"
       # Releases are immutable, their notes are not: each one follows its CHANGELOG.md section when that section is rewritten.
       - name: Notes of earlier releases follow CHANGELOG.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          NOTES: ${{ runner.temp }}/release
         run: |
-          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp > releases.json
-          for tag in $(python3 scripts/release_notes.py stale releases.json notes); do
-            gh release edit "$tag" --notes-file "notes/$tag.md"
-            echo "notes of $tag: from CHANGELOG.md"
-          done
+          set -euo pipefail
+          tag='^v[0-9]+\.[0-9]+(\.[0-9]+)?$'
+          while IFS= read -r t; do
+            [[ "$t" =~ $tag && -f "$NOTES/notes/$t.md" ]] || { echo "::error::not a release with notes: $t"; exit 1; }
+            gh release edit "$t" --notes-file "$NOTES/notes/$t.md"
+            echo "notes of $t: from CHANGELOG.md"
+          done < "$NOTES/stale.txt"

@@ -15,8 +15,8 @@ jobs:
       contents: read   # ClusterFuzzLite clones this repository itself (no checkout step, as in its documentation)
       actions: read    # it lists and downloads the artifacts of earlier runs with the token: the corpus grows from week to week
     steps:
-      # The actions start their images by the moving tag v1: calling those images by digest (uses: docker://…@sha256)
-      # stopped the run at its start on 10 Dec 2026 (MAINTENANCE.md, Fuzzing)
+      # The actions start their images by the moving tag v1: calling those images by tag and digest
+      # (uses: docker://…:v1@sha256) stopped the run at its start on 10 Dec 2026, cause not established (MAINTENANCE.md, Fuzzing)
       - name: Build the fuzz targets (.clusterfuzzlite/)
         uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
