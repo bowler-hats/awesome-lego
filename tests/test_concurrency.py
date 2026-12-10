@@ -13,7 +13,7 @@ def text(name):
 class Concurrency(unittest.TestCase):
     def test_runs_on_main_queue_and_none_is_dropped(self):
         # a dropped run of Release leaves a version without its tag; of Pages, a day without measurements (27/11/2026)
-        for name in ("version.yml", "release.yml", "pages.yml", "preview.yml"):
+        for name in ("release.yml", "pages.yml", "preview.yml"):
             group = re.search(r"(?m)^( *)concurrency:\n((?:\1  .*\n)+)", text(name)).group(2)
             self.assertRegex(group, r"\bqueue: max\b", name)
             self.assertNotIn("cancel-in-progress: true", group, name)

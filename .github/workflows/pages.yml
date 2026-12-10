@@ -2,7 +2,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: [VERSION]   # what goes online is a version: the commit Version writes on main right after a merge
+    paths: [VERSION]   # what goes online is a version: the merge of a pull request numbered by scripts/pret.sh
   schedule:
     - cron: "17 4 * * *"   # daily: fresh activity data and statuses
   workflow_dispatch:
@@ -28,8 +28,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0   # the history back to the commit of the version (about 10 MB)
-      # Online is always a version: the commit of main that last changed VERSION, the one Version wrote and Release tags
-      # (without waiting for the tag), so a merge Version has not numbered yet never goes out
+      # Online is always a version: the commit of main that last changed VERSION, the one Release tags (without waiting
+      # for the tag), so a merge without a number (a fragment of kind none) never goes out on its own
       - name: The version online
         run: |
           c=$(git log -1 --format=%H -- VERSION)

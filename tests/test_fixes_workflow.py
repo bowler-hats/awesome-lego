@@ -1,6 +1,6 @@
 """The check of .github/workflows/fixes.yml, job "open": the patch handed over by the job that reads third-party sites
-is applied only if it is a plain edit of data/<name>.toml (README.md and full-list.md are left to the workflow Version),
-and the fragment of changes/ is written by the workflow. The scripts are read from the workflow itself and run in a
+is applied only if it is a plain edit of data/<name>.toml (README.md and full-list.md are written with the number, by scripts/pret.sh),
+and the fragment of .changes/ is written by the workflow. The scripts are read from the workflow itself and run in a
 scratch repository against a sound patch and hostile ones. Needs bash, git and iconv."""
 import os
 import pathlib
@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import changes  # noqa: E402
 
 STEP = "Check the patch, then apply it"
-FRAGMENT = "Fragment of changes/"
+FRAGMENT = "Fragment of .changes/"
 
 
 def step_script(step=STEP):
@@ -87,16 +87,16 @@ class PatchCheck(unittest.TestCase):
         self.assertEqual(status, "", "the tree was changed before the patch was refused")
         self.assertIn("::error::", out)
 
-    def test_the_generated_files_are_left_to_version(self):
+    def test_the_generated_files_are_refused(self):
         self.hostile(lambda r: (r / "README.md").write_text("# Awesome, rebuilt\n"))
         self.hostile(lambda r: (r / "full-list.md").write_text("# List, rebuilt\n"))
 
     def test_the_fragment_is_written_by_the_workflow_and_well_formed(self):
         r = subprocess.run(["bash", "-c", step_script(FRAGMENT)], cwd=self.repo, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        made = list((self.repo / "changes").iterdir())
+        made = list((self.repo / ".changes" / "unreleased").iterdir())
         self.assertEqual(len(made), 1)
-        self.assertRegex(made[0].name, r"^data-fixes-\d{4}-\d{2}-\d{2}-\d{4}\.md$")
+        self.assertRegex(made[0].name, r"^data-fixes-\d{4}-\d{2}-\d{2}-\d{4}\.yaml$")
         self.assertEqual(changes.parse(made[0])[0], "patch")  # a correction of content: a patch (MAINTENANCE.md, Versions)
         y = (ROOT / ".github" / "workflows" / "fixes.yml").read_text(encoding="utf-8")
         block = y[y.index("- name: " + FRAGMENT):]

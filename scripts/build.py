@@ -2,9 +2,8 @@
 """Validate data/*.toml, write README.md (the rank 1 worldwide of each group) and full-list.md
 (every entry), and build the bilingual GitHub Pages site (site/).
 
-Usage: python3 scripts/build.py [--check [--pull-request] | --site-only]   (standard library only, latest Python release)
---check: generated files out of date warn while a fragment of changes/ waits, fail otherwise; --pull-request (Check on
-a pull request): always a warning.
+Usage: python3 scripts/build.py [--check [--draft] | --site-only]   (standard library only, latest Python release)
+--check: generated files out of date fail; --draft (Check on a draft pull request, not numbered yet): a warning.
 """
 import base64
 import datetime as dt
@@ -1002,10 +1001,15 @@ def content_feed(cats, lang):
     return atom(FEED_T["title"][lang], site + "feed.xml", site, items[:60], ids + "feed.xml")
 
 
+VERSION_HEADING = r"^## v(\d+\.\d+(?:\.\d+)?) (?:— (\d{4}-\d{2}-\d{2})|\((\d{4}-\d{2}-\d{2})\))$"  # the heading of a version in
+# CHANGELOG.md: `## vX.Y.Z (YYYY-MM-DD)` as changie writes it (.changie.yaml), `## vX.Y — YYYY-MM-DD` up to v4.15
+SECTION = re.compile(VERSION_HEADING + r"\n(.*?)(?=^## v|^# v|\Z)", re.M | re.S)  # (version, day, day, body) of each section
+
+
 def changes_feed():
     """For whoever follows the development: one item per version, from CHANGELOG.md."""
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    found = re.findall(r"(?m)^## v(\d+\.\d+(?:\.\d+)?) — (\d{4}-\d{2}-\d{2})\n(.*?)(?=^## v|^# v|\Z)", text, re.S)[:30]
+    found = [(v, d1 or d2, body) for v, d1, d2, body in SECTION.findall(text)][:30]
     items = [(f"{REPO_URL}/releases/tag/v{v}", f"v{v}", f"{REPO_URL}/releases/tag/v{v}", d, body) for v, d, body in found]
     return atom("Awesome LEGO: changes", PAGES + "changes.xml", REPO_URL, items, FEED_ID + "changes.xml")
 
@@ -1055,13 +1059,13 @@ def png_text(path, key):
 
 
 def check_readme_images(version):
-    """The README image shows the current version: the workflow Version takes it again when it raises VERSION (a warning)."""
+    """The README image shows the current version: scripts/pret.sh takes it again when it raises VERSION (a warning)."""
     errors = []
     for name in README_IMAGES:
         f = ROOT / "media" / name
         shown = png_text(f, "version") if f.exists() else None
         if shown != version:
-            errors.append(f"media/{name} shows v{shown or '?'}, VERSION is {version}: the pull request of Version takes it again; by hand: python3 scripts/build.py --site-only && python3 scripts/readme_image.py")
+            errors.append(f"media/{name} shows v{shown or '?'}, VERSION is {version}: scripts/pret.sh takes it again; by hand: python3 scripts/build.py --site-only && python3 scripts/readme_image.py")
     return errors
 
 
@@ -1104,28 +1108,17 @@ CHANGELOG_MAX = 550  # rule of a changelog entry: about 250 characters, 550 at m
 
 
 def changelog_long(text):
-    """The paragraphs of CHANGELOG.md entries longer than CHANGELOG_MAX, as "vX.Y: n characters" (or vX.Y.Z). An entry assembled
-    by the workflow Version has one paragraph per fragment of changes/ (scripts/changes.py)."""
-    return [f"v{v}: {len(para.strip())} characters" for v, body in re.findall(r"(?m)^## v(\d+\.\d+(?:\.\d+)?) — [\d-]+\n(.*?)(?=^## v|^# v|\Z)", text, re.S)
+    """The paragraphs of CHANGELOG.md entries longer than CHANGELOG_MAX, as "vX.Y.Z: n characters" (or vX.Y). An entry written
+    by changie has one paragraph per fragment of .changes/unreleased/ (scripts/changes.py)."""
+    return [f"v{v}: {len(para.strip())} characters" for v, _, _, body in SECTION.findall(text)
             for para in body.split("\n\n") if len(para.strip()) > CHANGELOG_MAX]
 
 
-def out_of_date(stale, waiting, mode):
-    """(errors, warnings) for generated files out of date. waiting: the types of the fragments of changes/.
-    mode "pull-request" (Check on a pull request): a warning whatever main holds, the workflow Version rebuilds them
-    after the merge (scripts/changes.py says when a fragment is missing); "" (main, or a local run): a warning while a
-    fragment waits, an error otherwise."""
-    if not stale or (mode != "pull-request" and not waiting):
-        return [f"{f} is out of date: a pull request leaves it to the Version workflow and adds changes/<name>.md (contributing.md); "
-                "on main, start Version by hand (MAINTENANCE.md)" for f in stale], []
-    when = ("right after the merge" if set(waiting) - {"none"} else
-            "with the next version: only fragments of type none wait, so nothing is numbered yet (Version started by hand rebuilds it now)")
-    return [], [f"{f} is out of date: the Version workflow rebuilds it {when}" for f in stale]
-
-
-def waiting_types():
-    """Types of the fragments of changes/ (their first line; scripts/changes.py checks them)."""
-    return [f.read_text(encoding="utf-8-sig").partition("\n")[0].removeprefix("type:").strip() for f in sorted((ROOT / "changes").glob("*.md")) if f.is_file()]
+def out_of_date(stale, mode):
+    """(errors, warnings) for generated files out of date: an error, a warning on a draft pull request (mode "draft"),
+    which scripts/pret.sh brings up to date before it numbers it."""
+    say = [f"{f} is out of date: run python3 scripts/build.py (scripts/pret.sh does it before the merge)" for f in stale]
+    return ([], say) if mode == "draft" else (say, [])
 
 
 def main():
@@ -1139,8 +1132,8 @@ def main():
     site_notes()
     m = metrics()
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    if not re.search(rf"^## v{re.escape(version)} — \d{{4}}-\d{{2}}-\d{{2}}$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M):
-        fail([f"CHANGELOG.md has no '## v{version} — YYYY-MM-DD' section for VERSION {version}"])
+    if version not in {v for v, _, _, _ in SECTION.findall((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))}:
+        fail([f"CHANGELOG.md has no '## v{version} (YYYY-MM-DD)' section for VERSION {version}"])
     long = changelog_long((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
     if long:  # one short entry per version; the details belong to the pull request
         fail([f"CHANGELOG.md entry longer than {CHANGELOG_MAX} characters ({x}): say what changes in two sentences" for x in long])
@@ -1154,8 +1147,7 @@ def main():
     report_notes()
     if "--check" in sys.argv:
         stale = [f for f, t in texts.items() if not (ROOT / f).exists() or (ROOT / f).read_text(encoding="utf-8") != t]
-        mode = "pull-request" if "--pull-request" in sys.argv else ""
-        errors, warnings = out_of_date(stale, waiting_types(), mode)
+        errors, warnings = out_of_date(stale, "draft" if "--draft" in sys.argv else "")
         for w in warnings:
             print("! " + w)
         if errors:
