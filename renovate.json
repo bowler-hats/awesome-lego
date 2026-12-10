@@ -1,18 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigests"
+    "github>bowler-hats/.github:renovate-config"
   ],
-  "minimumReleaseAge": "3 days",
   "constraints": {
     "npm": "^11.10.0"
   },
-  "lockFileMaintenance": {
-    "enabled": true,
-    "minimumReleaseAge": null
-  },
-  "internalChecksFilter": "strict",
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**",
@@ -24,10 +17,28 @@
   ],
   "packageRules": [
     {
-      "description": "GitHub Actions: one grouped pull request.",
+      "description": "GitHub Actions: one group of their own; a moved tag (a digest update of a full version tag) stays in the preset's own group.",
       "matchManagers": [
         "github-actions"
       ],
+      "groupName": "GitHub Actions",
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest"
+      ]
+    },
+    {
+      "description": "Digest updates of actions called by a short tag (ClusterFuzzLite's v1): in the same group, since they are not a moved full version tag.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "matchCurrentValue": "!/^v?\\d+\\.\\d+\\.\\d+$/",
       "groupName": "GitHub Actions"
     },
     {
@@ -90,6 +101,20 @@
         "npm"
       ],
       "enabled": false
+    },
+    {
+      "description": "Nothing merges by itself here, unlike the organization's preset: a pull request that changes what the website serves needs its number, written by scripts/pret.sh, which also keeps one ready pull request at a time (MAINTENANCE.md, Renovate).",
+      "matchPackageNames": [
+        "*"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Lock file maintenance does not merge by itself either (same reason).",
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
+      "automerge": false
     }
   ],
   "pip-compile": {

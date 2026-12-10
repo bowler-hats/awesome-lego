@@ -55,7 +55,7 @@ class SecretsOfTheEnvironment(unittest.TestCase):
     def test_the_helpers_read_the_workflows(self):
         text = (WORKFLOWS / "fixes.yml").read_text(encoding="utf-8")
         self.assertEqual(set(jobs(text)), {"find", "open"})
-        self.assertIn("workflow_run", triggers(text))
+        self.assertEqual(triggers(text), {"schedule", "workflow_dispatch"})
         self.assertIn("pull_request", triggers((WORKFLOWS / "check.yml").read_text(encoding="utf-8")))
         self.assertEqual(environment(jobs((WORKFLOWS / "pages.yml").read_text(encoding="utf-8"))["deploy"]), "github-pages")
 
@@ -87,16 +87,11 @@ class SecretsOfTheEnvironment(unittest.TestCase):
                         self.assertFalse(declares_an_environment(job))
 
     def test_no_pull_request_can_start_the_workflows_that_declare_it(self):
-        names = {re.search(r"(?m)^name:[ \t]*(.+)$", w.read_text(encoding="utf-8")).group(1).strip(): w for w in workflows()}
+        # a schedule runs on main; by hand, the environment's branch rule refuses any other branch (no workflow_run:
+        # the organization's common check refuses that trigger)
         for w, _ in DECLARING:
-            text = (WORKFLOWS / w).read_text(encoding="utf-8")
             with self.subTest(workflow=w):
-                self.assertLessEqual(triggers(text), {"schedule", "workflow_dispatch", "workflow_run"})
-                if "workflow_run" in triggers(text):
-                    block = on_block(text)[1]
-                    self.assertRegex(block, r"(?m)^    branches: \[main\]$")
-                    for source in re.search(r"(?m)^    workflows: \[(.*)\]", block).group(1).split(","):
-                        self.assertEqual(triggers(names[source.strip()].read_text(encoding="utf-8")) & PULL_REQUEST_EVENTS, set())
+                self.assertLessEqual(triggers((WORKFLOWS / w).read_text(encoding="utf-8")), {"schedule", "workflow_dispatch"})
 
     def test_the_personal_token_is_read_nowhere(self):
         for w in workflows():

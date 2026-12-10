@@ -8,7 +8,7 @@ Who does what, and when. Times are UTC. With no action at all, dates, stars and 
 flowchart LR
   subgraph own["Runs on its own"]
     day["Every day 04:17<br/>Pages: read activity,<br/>rebuild, publish"]
-    wed["Wednesday 05:23<br/>Links: test every link"] --> fix["Data fixes<br/>pull request"]
+    wed["Wednesday 05:23<br/>Links: test every link"] --> fix["Wednesday 06:53<br/>Data fixes: pull request"]
     m4["4th of the month 03:41<br/>Data report: issue"] --> m5["5th, 10:13 Paris time<br/>Review pass: pull request"]
     sec["Monday 05:37 Workflow audit<br/>Tuesday 04:43 Scorecard"]
     tidy["Monday 06:41<br/>Tidy: mechanical fixes"] --> tpr["Tidy<br/>pull request"]
@@ -30,11 +30,11 @@ flowchart LR
 |---|---|---|---|
 | **Pages** | every day 04:17, each new version (`VERSION` changed on `main`), after **Preview** | reads activity, builds and publishes the website of the version online with the previews | the website; one file a day on branch `history` |
 | **Links** | Wednesdays 05:23 | tests every link, from GitHub then from home and office probes | issue **Broken links** |
-| **Data fixes** | when **Links** ends, except a dry run | moved addresses, past event dates | pull request **Data fixes** |
+| **Data fixes** | Wednesdays 06:53, after **Links** | moved addresses, past event dates | pull request **Data fixes** |
 | **Data report** | the 4th of each month, 03:41 | monthly report for the review | issue **Monthly data report** |
 | Review pass (language model) | the 5th of each month, 10:13 Paris time | full review of the data; answer to each open suggestion | pull request **Monthly review YYYY-MM**; the answer on each suggestion (`contributing.md`, "How it is answered") |
 | **Workflow audit** | Mondays 05:37 | security audit of the workflows | alerts in the **Security** tab |
-| **Scorecard** | Tuesdays 04:43, every push to `main` | score of the repository practices | alerts in the **Security** tab, score at `api.scorecard.dev` |
+| **Scorecard** | Tuesdays 04:43 | score of the repository practices | score at `api.scorecard.dev` (the badge); no alert in the **Security** tab |
 | **Fuzzing** | Thursdays 03:29 | the fuzz targets of `fuzz/` for 10 minutes: scripts that read third-party pages, feeds and answers | a failed run, the inputs found as an artefact; the corpus kept as an artefact |
 | **Tidy** | Mondays 06:41 | fixes that need no judgement: unused Python imports, lossless compression of the PNG files of `media/` (README images excepted) | pull request **Tidy**, only when a file changed |
 
@@ -124,7 +124,7 @@ How, task by task:
 - The job reads `GLOBALPING_TOKEN` and runs scripts of the repository (`scripts/links_issue.py`, the probes): the one job that both holds a secret and runs a file of the repository, a named exception, since that token only spends Globalping tests and writes nowhere on GitHub.
 - `scripts/links_issue.py` keeps the issue **Broken links** (label `links`): open when a link is broken, a page is dead, or a link failed twice in a row without a verdict; closed otherwise. If lychee writes no report, the issue is left as it is.
 - When the hourly limit of Globalping cuts the list, the links of the previous run go first.
-- *Dry run* writes the issue body in the run summary, changes no issue and does not start **Data fixes**. `python3 scripts/links_issue.py --sample tests/links-sample.json` reads its yardstick again.
+- *Dry run* writes the issue body in the run summary and changes no issue. `python3 scripts/links_issue.py --sample tests/links-sample.json` reads its yardstick again.
 
 ### Data fixes
 - `scripts/autofix.py` replaces an address only after a permanent redirect (301 or 308) that ends on a 200 without a query, in 5 hops at most, and removes past `next_date` values; `data/journeys.toml` is left out.
@@ -214,7 +214,7 @@ How, task by task:
 
 ### Workflow audit and Scorecard
 - **Workflow audit**: zizmor reads `.github/workflows/` (dangerous triggers, injections, excessive permissions, unpinned or vulnerable actions) on every pull request or push to `main` that changes a workflow, and Mondays.
-- **Scorecard**: OpenSSF Scorecard scores the rules of `main`, pinned dependencies, token permissions, dangerous workflows and security policy; a change of the ruleset is scored at the next run.
+- **Scorecard**: OpenSSF Scorecard scores the rules of `main`, pinned dependencies, token permissions, dangerous workflows and security policy; a change of the ruleset is scored at the next run (Tuesdays, or **Run workflow**). Its findings are no longer sent to code scanning (organization's decision of 8 Dec 2026): the score and its details are read on the badge's page.
 
 ### Fuzzing
 - Thursdays 03:29, or by hand: ClusterFuzzLite builds the fuzz targets of `fuzz/` in the Python image of OSS-Fuzz (`.clusterfuzzlite/`: Python 3.11, Atheris) and runs them 10 minutes in all, shared between the targets; about 15 minutes with the images, free for a public repository. No run on pull requests, no secret, read-only token.
@@ -223,8 +223,9 @@ How, task by task:
 - The corpus of each target is kept as an artefact from one run to the next (`actions: read` lets the token read the artefacts of earlier runs). The scripts must stay readable by Python 3.11, the version of the image. The image is pinned by digest; it is rebuilt upstream every day, and Renovate renews the digest once a month, on the 1st, in one pull request. The images that the actions of ClusterFuzzLite start themselves (`base-runner`, its builders) follow their `v1` tag, out of reach of Renovate: accepted, since the job holds no secret and only reads; the two images of ClusterFuzzLite called directly by tag and digest (`uses: docker://…:v1@sha256:…`) stopped the run at its start (`startup_failure`, 10 Dec 2026). The cause is not established: not the organization's policy, which allowed all actions; GitHub's documentation shows `docker://` with a tag or with a digest, never both, a lead to try.
 
 ### Renovate
-- Proposes the latest version of the workflows' actions (grouped in one pull request), Python, Node, the tools of the checks, MiniSearch, terser and the fonts, 3 days after it is published, at once for a security fix (npm packages excepted, below).
-- Refreshes `package-lock.json` once a week (lock file maintenance, Monday before 04:00), for the indirect npm packages that would otherwise move only with a direct one. Renovate raises it without its own 3-day wait, which a lock file without a publication date would never pass; npm keeps the delay itself: `.npmrc` sets `min-release-age=3`, so the new lock holds no version younger than 3 days, and `renovate.json` asks for npm 11 from 11.10, the first that reads it, the major version of the npm that Node gives the workflows (a rule keeps Renovate from raising it: raise it by hand when the Node of the workflows ships a new npm major). An older npm ignores the setting with a warning: run 11.10 or later for any manual `npm install`. Npm also refuses a security fix younger than 3 days: Renovate opens its pull request at once, but the lock file does not follow and Check fails until the fix is 3 days old. To take it sooner, run on its branch `npm install --package-lock-only --ignore-scripts --min-release-age-exclude=<package>` (npm 11.17 or later), adding the package's own young dependencies to the exclusion (for example `@scope/*`: npm drops a too-young optional dependency from the lock without an error), and commit the lock. To go back: remove `lockFileMaintenance`, `constraints` and `.npmrc`.
+- Settings: the organization's preset (`renovate-config.json` of `bowler-hats/.github`: 3-day delay, one weekly group of non-major updates on Mondays before 06:00, a group of its own for a moved action tag), extended by `renovate.json` with what is this repository's own; here nothing merges by itself (a session runs `scripts/pret.sh`, above). `.npmrc` is the organization's too: a 3-day delay, no install script, nothing from git or a URL.
+- Proposes the latest version of the workflows' actions (one group of their own), Python, Node, the tools of the checks, MiniSearch, terser and the fonts, 3 days after it is published, a security fix included (the preset's delay); a moved action tag comes alone, at any time.
+- Refreshes `package-lock.json` once a week (lock file maintenance, Monday before 04:00), for the indirect npm packages that would otherwise move only with a direct one. Renovate raises it without its own 3-day wait, which a lock file without a publication date would never pass; npm keeps the delay itself: `.npmrc` sets `min-release-age=3`, so the new lock holds no version younger than 3 days, and `renovate.json` asks for npm 11 from 11.10, the first that reads it, the major version of the npm that Node gives the workflows (a rule keeps Renovate from raising it: raise it by hand when the Node of the workflows ships a new npm major). An older npm ignores the setting with a warning: run 11.10 or later for any manual `npm install`. A security fix younger than 3 days waits too, in Renovate and in npm. To take it sooner, run on its branch `npm install --package-lock-only --ignore-scripts --min-release-age-exclude=<package>` (npm 11.17 or later), adding the package's own young dependencies to the exclusion (for example `@scope/*`: npm drops a too-young optional dependency from the lock without an error), and commit the lock. To go back: in `renovate.json`, turn off `lockFileMaintenance` and remove `constraints`; in `.npmrc`, remove `min-release-age`.
 - The Python tools of the checks are locked with their hashes (`tests/*.in`, compiled by `uv pip compile --generate-hashes` into `tests/*.txt`, installed with `--require-hashes --only-binary=:all:`, so no package runs a build script at installation); Renovate compiles the lock again.
 
 ## The website

@@ -1,11 +1,7 @@
 name: Data fixes
 on:
-  # zizmor: ignore[dangerous-triggers] Links runs only on its schedule and by hand on main (no pull request can start it),
-  # and this workflow reads nothing from that run: no artifact, no output, no code of a branch
-  workflow_run:   # the same morning as the links issue: when the weekly Links run ends, whatever its conclusion
-    workflows: [Links]
-    types: [completed]
-    branches: [main]
+  schedule:
+    - cron: "53 6 * * 3"   # Wednesdays, after Links (05:23, 4 to 9 minutes); it reads nothing from Links, it checks the sites itself
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +10,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   find:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.display_title != 'Links (dry run)'
     runs-on: ubuntu-latest
     timeout-minutes: 15   # a few minutes
     permissions:
