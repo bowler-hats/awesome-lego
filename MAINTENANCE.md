@@ -120,6 +120,7 @@ How, task by task:
 - Broken: fails from every probe that read it (2 at least) and again 90 seconds later. Otherwise it only blocks GitHub. A secure connection refused everywhere is listed apart.
 - Dead pages that answer 200 (parked or expired domain, unrelated content, closure notice) are looked for at the address of every open entry.
 - Platforms are left out of that search: YouTube, Reddit, GitHub, Facebook, Instagram, Discord, X, TikTok, Flickr, Patreon, Twitch.
+- The job reads `GLOBALPING_TOKEN` and runs scripts of the repository (`scripts/links_issue.py`, the probes): the one job that both holds a secret and runs a file of the repository, a named exception, since that token only spends Globalping tests and writes nowhere on GitHub.
 - `scripts/links_issue.py` keeps the issue **Broken links** (label `links`): open when a link is broken, a page is dead, or a link failed twice in a row without a verdict; closed otherwise. If lychee writes no report, the issue is left as it is.
 - When the hourly limit of Globalping cuts the list, the links of the previous run go first.
 - *Dry run* writes the issue body in the run summary, changes no issue and does not start **Data fixes**. `python3 scripts/links_issue.py --sample tests/links-sample.json` reads its yardstick again.
@@ -135,6 +136,7 @@ How, task by task:
 - `scripts/tidy.py` removes unused Python imports (ruff's safe fix) and compresses the PNG files of `media/` without loss (oxipng, text chunks kept); the README images (`media/site-preview*.png`) are left to `scripts/pret.sh`. The pull request opens as a draft.
 - Recreates the branch `auto/tidy` from `main` at each run and opens or updates the pull request **Tidy** (label `automatic`) only when a file changed: a commit added by hand on that branch is lost at the next run.
 - Opens it with the app or token of **Data fixes**, so that its checks start on their own.
+- Two jobs, as **Data fixes**: **tidy** installs the tools and runs `scripts/tidy.py` without any write permission and hands over a patch; **open**, the only one that can write, runs no file of the repository and applies the patch only if it is a plain edit of Python files of `scripts/` and `tests/` (as text) or of PNG files of `media/` (as binary, README images excepted), nothing created, deleted, renamed or linked, 20 MB at most (`tests/test_tidy_release_workflows.py`).
 - Runs on Python 3.13, the only one pyoxipng ships wheels for: Renovate keeps the Python of `tidy.yml` below 3.14 (`renovate.json`); raise it, with `tests/requirements-tidy.txt`, once pyoxipng ships wheels for a newer version.
 
 ### Data report
@@ -205,7 +207,8 @@ How, task by task:
 - It says how long it waited for another pull request and how often `main` moved under it: the measure of collisions.
 
 ### Release
-- Tags `vX.Y.Z` (`vX.Y` up to v4.15) and publishes the GitHub release with its `CHANGELOG.md` section (`scripts/release_notes.py`); fails if the section is missing, does nothing if the version exists. Releases are immutable: read the fragment of a pull request before merging it.
+- Tags `vX.Y.Z` (`vX.Y` up to v4.15) and publishes the GitHub release with its `CHANGELOG.md` section (`scripts/release_notes.py`); fails if the section is missing, does nothing if the version exists.
+- Two jobs: **notes** runs the script without any write permission and hands the notes over as an artefact; **release**, the only one that can write, has no checkout and runs no file of the repository: `gh` in `run:` steps, each tag name checked (`vX.Y` or `vX.Y.Z`) before use. Releases are immutable: read the fragment of a pull request before merging it.
 - At each change of `CHANGELOG.md` on `main` (or by hand), the notes of every earlier release are set again to its section when they differ: an entry shortened in the changelog is shortened in its release too.
 
 ### Workflow audit and Scorecard
@@ -216,7 +219,7 @@ How, task by task:
 - Thursdays 03:29, or by hand: ClusterFuzzLite builds the fuzz targets of `fuzz/` in the Python image of OSS-Fuzz (`.clusterfuzzlite/`: Python 3.11, Atheris) and runs them 10 minutes in all, shared between the targets; about 15 minutes with the images, free for a public repository. No run on pull requests, no secret, read-only token.
 - Fuzzed, the code that reads what third parties write: feeds (`newest_date` of `scripts/refresh.py`), pages (`classify` of `scripts/links_issue.py`, `find` of `scripts/discover_feeds.py`), redirects of **Data fixes** (`moved` of `scripts/autofix.py`, through the real `http.client`), probes of Globalping (`recheck` and the issue body).
 - A finding: an exception the caller does not handle, a result the data or the issue cannot hold, more than 25 seconds or 2.5 GB for one input. The run fails (GitHub mails it) and keeps the input: replay it with `python3 fuzz/<target>.py <file>` (`pip install atheris`), fix the script and add the case to `tests/test_fuzzing.py`.
-- The corpus of each target is kept as an artefact from one run to the next (`actions: read` lets the token read the artefacts of earlier runs). The scripts must stay readable by Python 3.11, the version of the image. The image is pinned by digest; it is rebuilt upstream every day, and Renovate renews the digest once a month, on the 1st, in one pull request. The images that the actions of ClusterFuzzLite start themselves (`base-runner`, its builders) follow their `v1` tag, out of reach of Renovate: accepted, since the job holds no secret and only reads; the two images of ClusterFuzzLite called directly by digest (`uses: docker://…@sha256:…`) stopped the run at its start (`startup_failure`, 10 Dec 2026), most likely the organization's list of allowed actions, which no pattern opens to a `docker://` step.
+- The corpus of each target is kept as an artefact from one run to the next (`actions: read` lets the token read the artefacts of earlier runs). The scripts must stay readable by Python 3.11, the version of the image. The image is pinned by digest; it is rebuilt upstream every day, and Renovate renews the digest once a month, on the 1st, in one pull request. The images that the actions of ClusterFuzzLite start themselves (`base-runner`, its builders) follow their `v1` tag, out of reach of Renovate: accepted, since the job holds no secret and only reads; the two images of ClusterFuzzLite called directly by tag and digest (`uses: docker://…:v1@sha256:…`) stopped the run at its start (`startup_failure`, 10 Dec 2026). The cause is not established: not the organization's policy, which allowed all actions; GitHub's documentation shows `docker://` with a tag or with a digest, never both, a lead to try.
 
 ### Renovate
 - Proposes the latest version of the workflows' actions (grouped in one pull request), Python, Node, the tools of the checks, MiniSearch, terser and the fonts, 3 days after it is published, at once for a security fix (npm packages excepted, below).

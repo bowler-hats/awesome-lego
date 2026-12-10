@@ -9,12 +9,15 @@ concurrency:
   group: tidy
   cancel-in-progress: false
 jobs:
+  # scripts/tidy.py and its tools run here, without any write permission; the job "open" checks the patch they hand over
+  # and opens the pull request with run: steps written in this workflow (no script of the repository).
   tidy:
     runs-on: ubuntu-latest
     timeout-minutes: 10   # about one minute
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,6 +30,69 @@ jobs:
           python3 -m pip install --quiet --require-hashes --only-binary=:all: -r tests/requirements-tidy.txt
       - name: Mechanical fixes (unused imports, lossless PNG compression)
         run: python3 scripts/tidy.py > tidy.md
+      - name: The fixes as a patch, for the job that opens the pull request
+        id: diff
+        run: |
+          git diff --binary -- scripts tests media > tidy.patch
+          if [ -s tidy.patch ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "Nothing to tidy."; fi
+      - if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tidy
+          path: |
+            tidy.patch
+            tidy.md
+          retention-days: 1
+  open:
+    needs: tidy
+    if: needs.tidy.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5   # a few seconds
+    permissions:
+      contents: write   # the only job that can write; it runs no script of the repository and checks the patch before applying it
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # the same commit as the job "tidy"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tidy
+          path: ${{ runner.temp }}/tidy
+      # Checked by a script written in this workflow, in a step that holds no token: only plain edits of files already
+      # tracked as regular files, Python files of scripts/ and tests/ as text, PNG files of media/ (the README images
+      # excepted: scripts/pret.sh writes them) as binary; nothing created, deleted, renamed or linked, no change of mode,
+      # 20 MB at most.
+      - name: Check the patch, then apply it (no token in this step)
+        env:
+          TIDY: ${{ runner.temp }}/tidy
+        run: |
+          set -euo pipefail
+          p="$TIDY/tidy.patch"
+          code='^(scripts|tests)(/[A-Za-z0-9_-]+)+\.py$'
+          image='^media(/[A-Za-z0-9_-]+)+\.png$'
+          [ "$(wc -c < "$p")" -le 20000000 ] || { echo "::error::patch over 20 MB"; exit 1; }
+          s=$(git apply --summary "$p")   # creation, deletion, rename, copy, change of mode (a link is one of them)
+          [ -z "$s" ] || { echo "::error::not a plain edit: $s"; exit 1; }
+          git apply --numstat -z "$p" | tr '\0' '\n' > "$RUNNER_TEMP/numstat.txt"
+          [ -s "$RUNNER_TEMP/numstat.txt" ] || { echo "::error::the patch changes no file"; exit 1; }
+          while IFS=$'\t' read -r added _ f; do
+            if [ "$added" = - ]; then
+              [[ "$f" =~ $image && "$f" != media/site-preview* ]] || { echo "::error::binary change not allowed: $f"; exit 1; }
+            else
+              [[ "$f" =~ $code ]] || { echo "::error::path not allowed: $f"; exit 1; }
+            fi
+            [ "$(git ls-files -s -- "$f" | cut -c1-6)" = 100644 ] || { echo "::error::not a regular file already tracked: $f"; exit 1; }
+          done < "$RUNNER_TEMP/numstat.txt"
+          git apply "$p"
+          [ -z "$(git diff --summary)" ] || { echo "::error::a mode changed"; exit 1; }
+          git status --porcelain=v1 --untracked-files=all | while IFS= read -r l; do
+            [[ "${l:0:3}" == " M " && ( "${l:3}" =~ $code || "${l:3}" =~ $image ) ]] || { echo "::error::unexpected change: $l"; exit 1; }
+          done
+          { echo "Mechanical fixes found by scripts/tidy.py: nothing that needs judgement. No version number."; echo
+            echo "Files changed, as verified in the workflow:"; echo; echo '```'; git diff --stat=120; echo '```'; echo
+            echo '```'; cat "$TIDY/tidy.md"; echo '```'; } > "$RUNNER_TEMP/full.md"   # fenced: a mention or a closing keyword there does nothing
+          head -c 60000 "$RUNNER_TEMP/full.md" | iconv -f utf-8 -t utf-8 -c > "$RUNNER_TEMP/body.md"   # a pull request body: 65536 characters at most
       # Same token as Data fixes: a pull request opened by the app starts its checks on its own.
       - id: app
         if: vars.DATA_FIXES_APP_ID != ''
@@ -42,13 +108,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           OWN_TOKEN: ${{ steps.app.outputs.token != '' || secrets.DATA_FIXES_TOKEN != '' }}
         run: |
-          if git diff --quiet -- scripts tests media; then echo "Nothing to tidy."; exit 0; fi
           [ "$OWN_TOKEN" = "true" ] || echo "::warning::No app or personal token: the checks of the pull request wait for Approve and run workflows"
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B auto/tidy
           git add scripts tests media
           git commit -qm "Tidy: mechanical fixes of the week"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" auto/tidy
-          printf '%s\n\n%s\n' "Mechanical fixes found by scripts/tidy.py: nothing that needs judgement. No version number." "$(cat tidy.md)" > body.md
           n=$(gh pr list --head auto/tidy --state open --json number -q '.[0].number')
-          if [ -n "$n" ]; then gh pr edit "$n" --body-file body.md; else gh pr create --draft --head auto/tidy --base main --title "Tidy" --label automatic --body-file body.md; fi
+          if [ -n "$n" ]; then gh pr edit "$n" --body-file "$RUNNER_TEMP/body.md"; else gh pr create --draft --head auto/tidy --base main --title "Tidy" --label automatic --body-file "$RUNNER_TEMP/body.md"; fi
