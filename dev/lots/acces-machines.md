@@ -52,7 +52,7 @@ Se corrigent les constats de relecture qui touchent l'objet du lot (fichiers pou
 
 ## Livraison
 
-Demande #60 (branche `machine-access`), prête le 28/11 à 00 h 30, CI verte sur bfc5dec ; la fusion par la session a été refusée par le classement automatique (28/11, 00 h 31) : Le mainteneur fusionne. Vérifié sur l'aperçu (https://3001.club/preview/60/) : `index.md` et `fr/index.md` servis en `text/markdown; charset=utf-8`, `llms.txt` et `robots.txt` en `text/plain`, `sitemap.xml` en `application/xml` ; Chrome affiche la liste Markdown sans la télécharger. Relecture ciblée Sonnet (0 / 2 / 11) et contre-vérification (0 / 0 / 4) : détail dans le corps de la demande.
+Demande #60 (branche `machine-access`), prête le 28/11 à 00 h 30, CI verte sur bfc5dec ; la fusion par la session a été refusée par le classement automatique (28/11, 00 h 31) : le mainteneur fusionne. Vérifié sur l'aperçu (https://3001.club/preview/60/) : `index.md` et `fr/index.md` servis en `text/markdown; charset=utf-8`, `llms.txt` et `robots.txt` en `text/plain`, `sitemap.xml` en `application/xml` ; Chrome affiche la liste Markdown sans la télécharger. Relecture ciblée Sonnet (0 / 2 / 11) et contre-vérification (0 / 0 / 4) : détail dans le corps de la demande.
 
 ## Mesure du rendu à l'avance (27/11/2026, 23 h 35 à 23 h 50)
 

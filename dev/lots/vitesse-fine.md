@@ -9,7 +9,7 @@ Lignes : AL-98, AL-99 de `dev/registre.md`, lancées par le mainteneur le 30/11 
 1. AL-99 : le texte des scripts de la page (`site-src/app.js`, `site-src/header.js`) est inséré tel quel par `scripts/build.py`, commentaires et blancs compris.
 2. AL-98 : au démarrage sur téléphone, `barH` lit `offsetHeight` de la barre juste après le déplacement des blocs et force une mise en page (31 ms sous trace, téléphone lent).
 
-## Décision (mainteneur, 30/11 à 13 h 37)
+## Décision (le mainteneur, 30/11 à 13 h 37)
 
 « ok pour ta recommandation sur les vitesses, avance » : la règle des 10 % (`MAINTENANCE.md`, Speed, décision du 24/11) est remplacée par celle-ci : un changement fait pour la vitesse est gardé s'il ne perd nulle part au-delà du bruit (9 passages alternés au moins de chaque ; perte au-delà du bruit : la médiane bouge de plus que l'écart entre quartiles des passages d'avant) et s'il gagne dans le même sens sur les deux pages, ou gagne des octets, exacts ; il n'ajoute ni dépendance ni étape aux workflows qui publient. Écrite dans `MAINTENANCE.md` par la demande #73. Amendée sur décision du mainteneur du 30/11 à 14 h 40 (« ok »), après la relecture : une perte au-delà du bruit ne compte que si une seconde série de 9 passages alternés la retrouve sur la même mesure (une vingtaine de mesures comparées : une passe son écart par hasard) ; le gain se juge sur la mesure que vise le changement, ou en octets.
 
