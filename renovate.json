@@ -17,7 +17,7 @@
   ],
   "packageRules": [
     {
-      "description": "GitHub Actions: one group of their own; a moved tag (a digest update of a full version tag) stays in the preset's own group.",
+      "description": "GitHub Actions: one group of their own; a moved tag (a digest update of a full version tag) and the organization's shared workflows stay in the preset's own groups.",
       "matchManagers": [
         "github-actions"
       ],
@@ -28,6 +28,9 @@
         "patch",
         "pin",
         "pinDigest"
+      ],
+      "matchPackageNames": [
+        "!bowler-hats/.github"
       ]
     },
     {
@@ -39,7 +42,10 @@
         "digest"
       ],
       "matchCurrentValue": "!/^v?\\d+\\.\\d+\\.\\d+$/",
-      "groupName": "GitHub Actions"
+      "groupName": "GitHub Actions",
+      "matchPackageNames": [
+        "!bowler-hats/.github"
+      ]
     },
     {
       "description": "Packages whose files the website keeps in the repository: the pull request needs scripts/vendor.py.",
