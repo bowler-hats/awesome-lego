@@ -16,7 +16,7 @@ bare @ (GitHub would notify the account) and no bare < (HTML): both in backticks
 "…") or a block (`|-` then indented lines), the forms changie writes.
 
 Before the merge, `number` (run by scripts/pret.sh) writes the version in the pull request: changie gathers the fragments
-in .changes/<X.Y.Z>.md and rebuilds CHANGELOG.md from those files; VERSION follows. Check replays it from main and the
+in .changes/vX.Y.Z.md and rebuilds CHANGELOG.md from those files; VERSION follows. Check replays it from main and the
 fragments the pull request added, and fails on a number written by hand, missing or wrong.
 
 Usage:
@@ -200,7 +200,7 @@ def number(root, base=None, date=None):
     major = next((f for f in found if f[1] == "major"), None)
     changie("batch", "auto", cwd=root)
     new = changie("latest", cwd=root).strip().removeprefix("v")
-    file = root / CHANGES / f"{new}.md"
+    file = root / CHANGES / f"v{new}.md"  # vX.Y.Z.md: the name the organization's release workflow reads
     text = file.read_text(encoding="utf-8")
     if date:  # the day of the heading: changie writes today's
         text = HEADING.sub(lambda m: f"## v{m.group(1)} ({date})", text, count=1)

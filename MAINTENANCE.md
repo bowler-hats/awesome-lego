@@ -20,7 +20,7 @@ flowchart LR
   m5 --> merge
   tpr --> merge
   merge{{"scripts/pret.sh numbers it,<br/>Check replays the number;<br/>merged when green"}} --> main[("main")]
-  main -->|VERSION changed| rel["Release: tag<br/>and release notes"]
+  main -->|push| rel["Release: tag<br/>and release notes"]
   main -->|VERSION changed| pub["Pages publishes"]
 ```
 
@@ -38,7 +38,7 @@ flowchart LR
 | **Fuzzing** | Thursdays 03:29 | the fuzz targets of `fuzz/` for 10 minutes: scripts that read third-party pages, feeds and answers | a failed run, the inputs found as an artefact; the corpus kept as an artefact |
 | **Tidy** | Mondays 06:41 | fixes that need no judgement: unused Python imports, lossless compression of the PNG files of `media/` (README images excepted) | pull request **Tidy**, only when a file changed |
 
-Started by hand (**Run workflow**): **Pages**, **Links** (with *dry run*), **Data fixes**, **Data report**, **Render**, **Tidy**, **Release** (notes of the releases), **Fuzzing**, **Workflow audit**.
+Started by hand (**Run workflow**): **Pages**, **Links** (with *dry run*), **Data fixes**, **Data report**, **Render**, **Tidy**, **Fuzzing**, **Workflow audit**.
 
 ## On each pull request
 
@@ -48,7 +48,7 @@ Started by hand (**Run workflow**): **Pages**, **Links** (with *dry run*), **Dat
 | **Render** | when the website, its data or its checks change | the website drawn in a real browser, without defect |
 | **Preview** | when the website or a fragment changes, for a branch of this repository (never a fork); again when `main` moves | a link, in a comment, to the website the merge would publish, whose banner gives the number it gives |
 | **Workflow audit** | when a workflow changes | the workflows are safe |
-| **Release** | when `VERSION` or `CHANGELOG.md` changes on `main` (the merge of a numbered pull request) | tag `vX.Y.Z` and the GitHub release; notes of earlier releases set again from `CHANGELOG.md` |
+| **Release** | on each push to `main` | tag `vX.Y.Z` and the immutable GitHub release of the version `CHANGELOG.md` opens on, when it has no tag (the organization's shared workflow); notes of earlier releases set again from `CHANGELOG.md` |
 
 ## On each issue
 
@@ -90,7 +90,7 @@ How, task by task:
 
 ## Workflows in detail
 
-- **Runs that wait** (`concurrency`): on a pull request, a new push cancels the run of the previous one (Check, zizmor, Render); on `main`, nothing is cancelled, since a cancelled run reads as a failure on its commit: every push keeps its own run, and **Release**, **Pages** and **Preview** pass one at a time in the order started, up to 100 waiting (`queue: max`, GitHub, 7 May 2026), because each run does something the next does not redo (a tag, the day's measurements, a deployment). actionlint does not know `queue` yet: `.github/actionlint.yaml` lets it pass.
+- **Runs that wait** (`concurrency`): on a pull request, a new push cancels the run of the previous one (Check, zizmor, Render); on `main`, nothing is cancelled, since a cancelled run reads as a failure on its commit: every push keeps its own run, and **Release**, **Pages** and **Preview** pass one at a time in the order started, up to 100 waiting (`queue: max`, GitHub, 7 May 2026), because each run does something the next does not redo (a tag, the day's measurements, a deployment); the shared workflow of **Release** keeps one waiting run in its own group, which the queue of Release itself never fills. actionlint does not know `queue` yet: `.github/actionlint.yaml` lets it pass.
 
 ### Pages
 - Publishes the website at https://3001.club/ (the address of `PAGES` in `scripts/build.py`, its one place), the custom domain of GitHub Pages (Settings › Pages, HTTPS enforced). The Atom identifiers keep the former address (`FEED_ID`), so that a move never shows readers the same entries again as new. The domain is registered at Porkbun, with its DNS there: the four `A` and four `AAAA` records of GitHub Pages on the apex, `www` as a `CNAME` to `bowler-hats.github.io`, the `TXT` record of the domain verification of GitHub Pages for the organization `bowler-hats`, DNSSEC, transfer lock and automatic renewal (expiry 27 Nov 2027). The address `bowler-hats.github.io/awesome-lego/` redirects there; the repository moved from the account `actarus314` to the organization `bowler-hats` in Dec 2026, and its former address `actarus314.github.io/awesome-lego/` no longer answers (GitHub redirects the repository, not its Pages address).
@@ -202,16 +202,16 @@ How, task by task:
 
 ### Numbering (scripts/pret.sh, no workflow)
 - A pull request says what it changes in `.changes/unreleased/<name>.yaml` (`contributing.md`, format in `scripts/changes.py`; `scripts/changie.sh new` writes one): its kind (see Versions), then one paragraph of two sentences; a major one also gives the heading of its series (`custom:` then `series:`).
-- Before the merge, a session (Claude Code in the cloud: changie on linux amd64, the ready call GitHub gives it there) runs `scripts/pret.sh <number>` on its branch; a pull request from a fork is first carried into a branch of this repository, its commits kept (Check reads a fork's as a draft). It waits while another pull request is ready, numbered and its checks running (30 minutes at most), merges `main` into the branch (a number written against an older `main` is taken back first; a conflict in the generated files takes `main`'s side, any other stops it), then `scripts/changes.py number`: changie (`scripts/changie.sh`, version and checksum pinned) gathers the fragments into `.changes/<X.Y.Z>.md`, one paragraph each in the order written, and rebuilds `CHANGELOG.md` from those files; `VERSION` follows. It rebuilds `README.md`, `full-list.md`, the category list of the form and, when it can, the image of the README (a stale image warns, never fails), commits **Number: vX.Y.Z**, pushes, marks the pull request ready, waits for a Check run started after that, then for every check of its head, and merges it by squash on that head if `main` has not moved (otherwise again from the merge of `main`). A pull request whose body starts with its sensitive line merges only with `--approved`.
+- Before the merge, a session (Claude Code in the cloud: changie on linux amd64, the ready call GitHub gives it there) runs `scripts/pret.sh <number>` on its branch; a pull request from a fork is first carried into a branch of this repository, its commits kept (Check reads a fork's as a draft). It waits while another pull request is ready, numbered and its checks running (30 minutes at most), merges `main` into the branch (a number written against an older `main` is taken back first; a conflict in the generated files takes `main`'s side, any other stops it), then `scripts/changes.py number`: changie (`scripts/changie.sh`, version and checksum pinned) gathers the fragments into `.changes/vX.Y.Z.md`, one paragraph each in the order written, and rebuilds `CHANGELOG.md` from those files; `VERSION` follows. It rebuilds `README.md`, `full-list.md`, the category list of the form and, when it can, the image of the README (a stale image warns, never fails), commits **Number: vX.Y.Z**, pushes, marks the pull request ready, waits for a Check run started after that, then for every check of its head, and merges it by squash on that head if `main` has not moved (otherwise again from the merge of `main`). A pull request whose body starts with its sensitive line merges only with `--approved`.
 - A pull request without fragment that changes what the website serves (`data/`, `site-src/`, `media/` except the README images: a dependency Renovate raised and `vendor.py` copied, an image Tidy compressed) gets a patch whose entry says nothing a visitor reads changes.
 - Fragments of kind `none` alone give no number: they wait, and the entry of the next version cites them.
-- The squash of a numbered pull request changes `VERSION` on `main`, which starts **Release** and **Pages**: no workflow writes on `main`, and `main` never holds a merge without its number.
+- The squash of a numbered pull request changes `VERSION` on `main`, which **Pages** publishes and **Release** tags (Release starts on every push, and does nothing when the version has its tag): no workflow writes on `main`, and `main` never holds a merge without its number.
 - It says how long it waited for another pull request and how often `main` moved under it: the measure of collisions.
 
 ### Release
-- Tags `vX.Y.Z` (`vX.Y` up to v4.15) and publishes the GitHub release with its `CHANGELOG.md` section (`scripts/release_notes.py`); fails if the section is missing, does nothing if the version exists.
-- Two jobs: **notes** runs the script without any write permission and hands the notes over as an artefact; **release**, the only one that can write, has no checkout and runs no file of the repository: `gh` in `run:` steps, each tag name checked (`vX.Y` or `vX.Y.Z`) before use. Releases are immutable: read the fragment of a pull request before merging it.
-- At each change of `CHANGELOG.md` on `main` (or by hand), the notes of every earlier release are set again to its section when they differ: an entry shortened in the changelog is shortened in its release too.
+- On a push to `main`, the job **version** calls the organization's shared workflow `version.yml` (rule 7), at a commit pinned with its version tag in a comment (Renovate advances both): it tags the version `CHANGELOG.md` opens on (`vX.Y.Z`, the commit pushed) and publishes its GitHub release, immutable, with the notes of `.changes/vX.Y.Z.md` (the file changie writes: its name carries the `v`); it does nothing when the tag exists. It is the one job that holds `contents: write` for this, and it accepts no trigger but a push to `main`: Release has no manual start; to publish a missed version, run the failed run again.
+- Tags already published (`vX.Y` up to v4.15) keep their names, and so do the files `.changes/vX.Y.Z.md` of earlier versions, renamed from `X.Y.Z.md` so that changie goes on writing the `v`.
+- At each push, the notes of every earlier release are set again to its `CHANGELOG.md` section when they differ (an entry shortened in the changelog is shortened in its release too; the notes of an immutable release stay editable). Two jobs: **notes** runs `scripts/release_notes.py` without any write permission and hands the list over as an artefact; **follow**, which can write, has no checkout and runs no file of the repository: `gh` in a `run:` step, each tag name checked (`vX.Y` or `vX.Y.Z`) before use.
 
 ### Workflow audit and Scorecard
 - **Workflow audit**: zizmor reads `.github/workflows/` (dangerous triggers, injections, excessive permissions, unpinned or vulnerable actions) on every pull request or push to `main` that changes a workflow, and Mondays.

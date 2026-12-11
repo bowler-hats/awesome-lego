@@ -115,7 +115,7 @@ class Numbering(unittest.TestCase):
             shutil.copy(ROOT / f, self.root / f)
         (self.root / ".changes/unreleased").mkdir()
         (self.root / ".changes/unreleased/.gitkeep").write_text("", encoding="utf-8")
-        (self.root / ".changes/4.15.0.md").write_text("## v4.15 — 2026-12-05\nOld.\n", encoding="utf-8")
+        (self.root / ".changes/v4.15.0.md").write_text("## v4.15 — 2026-12-05\nOld.\n", encoding="utf-8")
         (self.root / "VERSION").write_text("4.15\n", encoding="utf-8")
         (self.root / "site-src").mkdir()
         (self.root / "site-src/style.css").write_text("a{}\n", encoding="utf-8")
@@ -192,6 +192,8 @@ class Numbering(unittest.TestCase):
         self.assertEqual(self.changes("check", "--base", "main", "--draft", env={"BRANCH": "renovate/x"})[0], 0)
         self.assertIn("version=4.15.1", self.number())
         self.assertIn(changes.SITE_ONLY, (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
+        # the notes of the version, where the organization's release workflow reads them: .changes/vX.Y.Z.md, heading first
+        self.assertTrue((self.root / ".changes/v4.15.1.md").read_text(encoding="utf-8").startswith("## v4.15.1 ("))
         self.assertEqual(self.changes("check", "--base", "main", env={"BRANCH": "renovate/x"})[0], 0)
 
     def test_fragments_of_kind_none_wait_then_are_cited(self):
