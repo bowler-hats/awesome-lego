@@ -263,6 +263,31 @@ class Numbering(unittest.TestCase):
         self.git("merge", "-q", "--no-ff", "--no-edit", "pr")  # as GitHub builds it: main first, the fragment gone on both sides
         self.assertEqual(self.changes("check", "--base", "HEAD^1")[0], 0)
 
+    def old_names_on_main(self):
+        """main keeps the names before AL-132 (.changes/4.15.0.md); the branch starts from it."""
+        self.git("checkout", "-q", "main")
+        self.git("mv", ".changes/v4.15.0.md", ".changes/4.15.0.md")
+        self.commit("old names on main")
+        self.git("checkout", "-q", "-B", "pr")
+
+    def test_a_base_with_the_old_names_and_a_branch_with_the_new_ones_passes(self):
+        self.old_names_on_main()
+        self.git("mv", ".changes/4.15.0.md", ".changes/v4.15.0.md")
+        self.commit("renamed")
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        code, out = self.check("--draft")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not numbered yet: its merge gives v4.16.0", out)
+
+    def test_a_branch_numbered_on_a_main_with_the_old_names(self):
+        self.old_names_on_main()
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.assertIn("version=4.16.0", self.number())
+        self.assertTrue((self.root / ".changes/v4.16.0.md").exists())
+        self.assertTrue((self.root / ".changes/v4.15.0.md").exists())
+        self.assertFalse((self.root / ".changes/4.15.0.md").exists())
+        self.assertEqual(self.check()[0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

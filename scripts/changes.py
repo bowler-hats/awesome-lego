@@ -58,6 +58,7 @@ KINDS = ("major", "minor", "patch", "none")
 NUMBERED = {"major", "minor", "patch"}
 SITE_ONLY = "Website: rebuilt with updated dependencies or files, nothing a visitor reads changes."  # the body of the patch
 # that `number` adds when what the website serves changed without a fragment
+OLD_NOTES = re.compile(r"\d+\.\d+(\.\d+)?\.md")  # the names of .changes/ before vX.Y.Z.md
 NUMBER_FILES = ("VERSION", "CHANGELOG.md")  # written with .changes/ by `number`, never by hand
 CONTENT = re.compile(r"^(data|site-src)/|^scripts/(build|refresh|trends)\.py$")  # what a reader sees, or what makes it: a pull
 # request that changes it says so in a fragment (kind none for a change no page shows)
@@ -182,8 +183,17 @@ def changie(*args, cwd=ROOT):
                           check=True, timeout=300).stdout
 
 
+def rename_notes(root):
+    """.changes/X.Y.Z.md (the name before AL-132) renamed vX.Y.Z.md, the one changie writes now: a main older than that
+    change, put back by replay or unnumber, or numbered against, would otherwise differ by its names alone."""
+    for old in sorted((root / CHANGES).glob("[0-9]*.md")):
+        if OLD_NOTES.fullmatch(old.name) and not (root / CHANGES / f"v{old.name}").exists():
+            old.rename(old.with_name(f"v{old.name}"))
+
+
 def number(root, base=None, date=None):
     """Writes the next version in the tree root (VERSION, CHANGELOG.md, .changes/): the new version, or None."""
+    rename_notes(root)
     if base and (root / "VERSION").read_text(encoding="utf-8").strip() != git("show", f"{base}:VERSION", cwd=root).strip():
         return (root / "VERSION").read_text(encoding="utf-8").strip()  # numbered already against base
     folder = root / UNRELEASED
@@ -244,6 +254,7 @@ def unnumber(root, base):
         source = f"{first[0]}^" if first else "HEAD"
     shutil.rmtree(root / CHANGES, ignore_errors=True)
     git("checkout", "--quiet", source, "--", CHANGES, *NUMBER_FILES, cwd=root)
+    rename_notes(root)
     for name, text in kept.items():
         (root / UNRELEASED / name).write_text(text, encoding="utf-8")
 
@@ -259,6 +270,7 @@ def replay(base, head="HEAD"):
         wt = tmp / "t"
         shutil.rmtree(wt / CHANGES)
         git("checkout", "--quiet", base, "--", CHANGES, *NUMBER_FILES, cwd=wt)  # main's .changes/, VERSION and CHANGELOG.md
+        rename_notes(wt)
         for name, text in added_fragments(base, head).items():
             (wt / UNRELEASED / name).write_text(text, encoding="utf-8")
         dates = HEADING.findall((ROOT / "CHANGELOG.md").read_text(encoding="utf-8")) if "VERSION" in changed else []
