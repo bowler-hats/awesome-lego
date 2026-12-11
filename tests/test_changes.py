@@ -115,7 +115,7 @@ class Numbering(unittest.TestCase):
             shutil.copy(ROOT / f, self.root / f)
         (self.root / ".changes/unreleased").mkdir()
         (self.root / ".changes/unreleased/.gitkeep").write_text("", encoding="utf-8")
-        (self.root / ".changes/4.15.0.md").write_text("## v4.15 — 2026-12-05\nOld.\n", encoding="utf-8")
+        (self.root / ".changes/v4.15.0.md").write_text("## v4.15 — 2026-12-05\nOld.\n", encoding="utf-8")
         (self.root / "VERSION").write_text("4.15\n", encoding="utf-8")
         (self.root / "site-src").mkdir()
         (self.root / "site-src/style.css").write_text("a{}\n", encoding="utf-8")
@@ -192,6 +192,8 @@ class Numbering(unittest.TestCase):
         self.assertEqual(self.changes("check", "--base", "main", "--draft", env={"BRANCH": "renovate/x"})[0], 0)
         self.assertIn("version=4.15.1", self.number())
         self.assertIn(changes.SITE_ONLY, (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
+        # the notes of the version, where the organization's release workflow reads them: .changes/vX.Y.Z.md, heading first
+        self.assertTrue((self.root / ".changes/v4.15.1.md").read_text(encoding="utf-8").startswith("## v4.15.1 ("))
         self.assertEqual(self.changes("check", "--base", "main", env={"BRANCH": "renovate/x"})[0], 0)
 
     def test_fragments_of_kind_none_wait_then_are_cited(self):
@@ -260,6 +262,31 @@ class Numbering(unittest.TestCase):
         self.git("checkout", "-q", "--detach", "main")
         self.git("merge", "-q", "--no-ff", "--no-edit", "pr")  # as GitHub builds it: main first, the fragment gone on both sides
         self.assertEqual(self.changes("check", "--base", "HEAD^1")[0], 0)
+
+    def old_names_on_main(self):
+        """main keeps the names before AL-132 (.changes/4.15.0.md); the branch starts from it."""
+        self.git("checkout", "-q", "main")
+        self.git("mv", ".changes/v4.15.0.md", ".changes/4.15.0.md")
+        self.commit("old names on main")
+        self.git("checkout", "-q", "-B", "pr")
+
+    def test_a_base_with_the_old_names_and_a_branch_with_the_new_ones_passes(self):
+        self.old_names_on_main()
+        self.git("mv", ".changes/4.15.0.md", ".changes/v4.15.0.md")
+        self.commit("renamed")
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        code, out = self.check("--draft")
+        self.assertEqual(code, 0, out)
+        self.assertIn("not numbered yet: its merge gives v4.16.0", out)
+
+    def test_a_branch_numbered_on_a_main_with_the_old_names(self):
+        self.old_names_on_main()
+        self.fragment("a.yaml", GOOD["plain.yaml"])
+        self.assertIn("version=4.16.0", self.number())
+        self.assertTrue((self.root / ".changes/v4.16.0.md").exists())
+        self.assertTrue((self.root / ".changes/v4.15.0.md").exists())
+        self.assertFalse((self.root / ".changes/4.15.0.md").exists())
+        self.assertEqual(self.check()[0], 0)
 
 
 if __name__ == "__main__":

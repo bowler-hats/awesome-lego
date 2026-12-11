@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Notes of the GitHub releases, taken from CHANGELOG.md (workflow Release).
+"""Notes of the earlier GitHub releases, taken from CHANGELOG.md (workflow Release; the notes of a new version come from
+.changes/vX.Y.Z.md, published by the organization's shared workflow).
 
-    python3 scripts/release_notes.py section vX.Y            the section of vX.Y, on the standard output (exit 1 if none)
     python3 scripts/release_notes.py stale releases.json DIR  the releases whose notes differ from their section:
                                                              one tag per line, its notes written to DIR/<tag>.md
 
@@ -41,13 +41,6 @@ def stale(releases, text):
 
 def main(argv):
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    if len(argv) == 2 and argv[0] == "section":
-        notes = section(text, argv[1])
-        if not notes:
-            print(f"No CHANGELOG section for {argv[1]}", file=sys.stderr)
-            return 1
-        print(notes)
-        return 0
     if len(argv) == 3 and argv[0] == "stale":
         releases = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
         if releases and isinstance(releases[0], list):  # gh api --paginate --slurp: one list per page
