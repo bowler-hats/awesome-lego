@@ -1,2 +1,2 @@
-playwright==1.65.3   # rendering checks (scripts/check_site.py, workflow Render)
+playwright==1.66.0   # rendering checks (scripts/check_site.py, workflow Render)
 pillow==13.0.0   # the image of the README (scripts/readme_image.py)
