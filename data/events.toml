@@ -2806,7 +2806,7 @@ kind = "read"
 [[resource]]
 id = "fani-klockow-kalendarz-2027"
 name = "Fani Klocków: kalendarz klockowych eventów 2027"
-url = "https://faniklockow.pl/2026/11/29/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
+url = "https://faniklockow.pl/2026/12/10/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
 group = "calendars"
 rank = {PL = 1}
 rank_reason_en = "Agenda for 2027 posted on 29 Nov 2026 with 6 events, each with date, venue, organiser, description and ticket price where published."
@@ -2970,7 +2970,6 @@ last_activity = "2026-11-25"
 checked = "2026-12-05"
 added = "2026-11-25"
 confidence = "high"
-next_date = "2026-12-06"
 recurrence_en = "Touring: several shows a month across the United Kingdom"
 recurrence_fr = "Itinérant : plusieurs salons par mois au Royaume-Uni"
 
