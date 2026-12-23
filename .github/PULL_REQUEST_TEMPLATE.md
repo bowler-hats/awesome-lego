@@ -1,4 +1,7 @@
-**What changes, and why:**
+What: 
+Why: 
+Unchanged: 
+Risk: 
 
 **Kind of change:** data (`data/`) · website (`site-src/`, `scripts/build.py`) · automation (`scripts/`, `.github/workflows/`) · documentation
 

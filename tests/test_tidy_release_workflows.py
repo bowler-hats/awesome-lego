@@ -1,8 +1,8 @@
 """The jobs that can write in .github/workflows/tidy.yml and release.yml run no script of the repository: Tidy's job "open"
 applies the patch of the job "tidy" only if it is a plain edit of Python files of scripts/ and tests/ or of PNG files of
-media/ (README images excepted); Release tags and publishes through the organization's shared workflow, pinned, and its
-job "follow" only sets the notes of earlier releases that the job "notes" built. The check is read from the workflow itself
-and run in a scratch repository against a sound patch and hostile ones. Needs bash and git."""
+media/ (README images excepted); Release tags and publishes through the organization's shared workflow, pinned, its one job.
+The check is read from the workflow itself and run in a scratch repository against a sound patch and hostile ones. Needs
+bash and git."""
 import os
 import pathlib
 import re
@@ -137,45 +137,6 @@ class TidyPatchCheck(unittest.TestCase):
         self.assertNotRegex(block, r"secrets\.|GH_TOKEN|GITHUB_TOKEN|steps\.app|github\.token")
 
 
-@unittest.skipUnless(shutil.which("bash"), "needs bash")
-class ReleaseSteps(unittest.TestCase):
-    """The step of the job "follow", run with a fake gh that logs its arguments, against what the job "notes" hands over."""
-
-    def setUp(self):
-        self.d = pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.d)
-        (self.d / "bin").mkdir()
-        (self.d / "notes" / "notes").mkdir(parents=True)
-        gh = self.d / "bin" / "gh"
-        gh.write_text('#!/bin/sh\necho "gh $*" >> "$LOG"\nexit 0\n')
-        gh.chmod(0o755)
-
-    def run_step(self, step, stale=""):
-        n = self.d / "notes"
-        (n / "stale.txt").write_text(stale)
-        for t in stale.split():
-            (n / "notes" / f"{t}.md").write_text("old\n")
-        log = self.d / "log"
-        log.write_text("")
-        env = dict(os.environ, PATH=f"{self.d / 'bin'}:{os.environ['PATH']}", NOTES=str(n), LOG=str(log), GH_REPO="o/r")
-        r = subprocess.run(["bash", "-c", step_script("release.yml", step)], env=env, capture_output=True, text=True)
-        return r.returncode, r.stdout + r.stderr, log.read_text()
-
-    def test_earlier_notes_are_set_and_names_checked(self):
-        code, out, log = self.run_step("Notes of earlier releases follow CHANGELOG.md", stale="v4.10\nv4.15.1\n")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(log.count("gh release edit"), 2)
-        self.assertIn(f"gh release edit v4.15.1 --notes-file {self.d}/notes/notes/v4.15.1.md", log)
-        code, out, log = self.run_step("Notes of earlier releases follow CHANGELOG.md", stale="v4.10\n--repo=x\n")
-        self.assertNotEqual(code, 0)
-        self.assertIn("::error::", out)
-
-    def test_nothing_stale_sets_nothing(self):
-        code, out, log = self.run_step("Notes of earlier releases follow CHANGELOG.md")
-        self.assertEqual(code, 0, out)
-        self.assertEqual(log, "")
-
-
 class VersionIsTheSharedWorkflow(unittest.TestCase):
     """Rule 7: the tag and the immutable release come from the organization's workflow, at a pinned commit."""
 
@@ -201,8 +162,8 @@ class VersionIsTheSharedWorkflow(unittest.TestCase):
 
 
 class WritingJobsRunNoScriptOfTheRepository(unittest.TestCase):
-    def test_tidy_open_and_release_follow_run_no_script(self):
-        for workflow, name in (("tidy.yml", "open"), ("release.yml", "follow")):
+    def test_tidy_open_runs_no_script(self):
+        for workflow, name in (("tidy.yml", "open"),):
             text = job(workflow, name)
             self.assertIn("contents: write", text, workflow)
             # comments and single-quoted texts aside; a double-quoted text counts unless it substitutes nothing
@@ -212,13 +173,14 @@ class WritingJobsRunNoScriptOfTheRepository(unittest.TestCase):
                 self.assertRegex(uses, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$", f"{workflow}, job {name}")
 
     def test_the_scripts_run_in_jobs_that_cannot_write(self):
-        for workflow, name in (("tidy.yml", "tidy"), ("release.yml", "notes")):
+        for workflow, name in (("tidy.yml", "tidy"),):
             text = job(workflow, name)
             self.assertIn("scripts/", text)
             self.assertNotIn(": write", text, f"{workflow}, job {name}")
 
-    def test_follow_sets_notes_without_a_checkout(self):
-        self.assertNotIn("actions/checkout", job("release.yml", "follow"))
+    def test_release_holds_no_job_of_its_own(self):
+        y = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"(?m)^  ([\w-]+):$", y[y.index("\njobs:"):]), ["version"])
 
 
 if __name__ == "__main__":

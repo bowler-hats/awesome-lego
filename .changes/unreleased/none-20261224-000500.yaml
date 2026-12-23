@@ -1,0 +1,3 @@
+kind: none
+body: 'Automation: Release only tags and publishes the new version through the organization''s shared workflow, and no longer rewrites the notes of earlier releases. The one job that can write there no longer needs a script of this repository.'
+time: 2026-12-23T23:05:00Z

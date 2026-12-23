@@ -1,7 +1,6 @@
 # Versions (rule 7 of the organization): after a merge to main, the version that CHANGELOG.md opens on, computed by
 # changie in the pull request (scripts/pret.sh), is tagged and published as an immutable GitHub release, from
-# .changes/vX.Y.Z.md, by the organization's shared workflow, called at a pinned commit that Renovate advances. The
-# notes of earlier releases then follow CHANGELOG.md (jobs "notes" and "follow", own to this repository).
+# .changes/vX.Y.Z.md, by the organization's shared workflow, called at a pinned commit that Renovate advances.
 name: Release
 on:
   push:
@@ -16,53 +15,3 @@ jobs:
     uses: bowler-hats/.github/.github/workflows/version.yml@a40e9306594433911769f07bc521e42e684b478e # v0.6.1
     permissions:
       contents: write   # tag and GitHub release, the shared workflow's one job
-  # The notes of earlier releases come from CHANGELOG.md through a script of the repository: built here, without any
-  # write permission; the job "follow" only sets them, with gh in run: steps (no script of the repository, no checkout).
-  notes:
-    needs: version
-    runs-on: ubuntu-latest
-    timeout-minutes: 5   # about 10 seconds
-    permissions:
-      contents: read   # reads the list of releases; writes nowhere
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Notes of earlier releases, from CHANGELOG.md
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          mkdir -p out/notes
-          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp > releases.json
-          python3 scripts/release_notes.py stale releases.json out/notes > out/stale.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-notes
-          path: out/
-          retention-days: 1
-  follow:
-    needs: notes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5   # a few seconds
-    permissions:
-      contents: write   # no checkout, no script of the repository, names checked before use
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-notes
-          path: ${{ runner.temp }}/release
-      # Releases are immutable, their notes are not: each one follows its CHANGELOG.md section when that section is rewritten.
-      - name: Notes of earlier releases follow CHANGELOG.md
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          NOTES: ${{ runner.temp }}/release
-        run: |
-          set -euo pipefail
-          tag='^v[0-9]+\.[0-9]+(\.[0-9]+)?$'
-          while IFS= read -r t; do
-            [[ "$t" =~ $tag && -f "$NOTES/notes/$t.md" ]] || { echo "::error::not a release with notes: $t"; exit 1; }
-            gh release edit "$t" --notes-file "$NOTES/notes/$t.md"
-            echo "notes of $t: from CHANGELOG.md"
-          done < "$NOTES/stale.txt"
