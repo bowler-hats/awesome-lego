@@ -5,7 +5,7 @@
 # Une ligne par commit et par contrôle au journal des contrôles (15/11/2026 ; noms de secrets, 16/11) : verdict 0, 1 ou skip ; une panne d'écriture
 # ne change rien au verdict. Format : references/controles-passation.md (outils-versionnement).
 occasion(){
-  d="${XDG_STATE_HOME:-$HOME/.local/state}/kapn"
+  d="${XDG_STATE_HOME:-$HOME/.local/state}/gardes"
   { mkdir -p "$d" && printf '%s\tgit-hook\t%s\t%s\t\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${3:-pre-commit gitleaks}" "$1" "$2" \
       "$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)" >> "$d/gardes.tsv"; } 2>/dev/null || true
 }
