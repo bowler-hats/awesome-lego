@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # A pull request taken to main, numbered before its merge (MAINTENANCE.md, section Versions):
 #   scripts/pret.sh <number> [--no-merge] [--approved]
-# Run by a session (Claude Code in the cloud: the ready_for_review call below is the one GitHub gives it there; changie
-# runs on linux amd64, scripts/changie.sh), in a clone of this repository, on the branch of the pull request, its work
-# committed and pushed; a pull request from a fork is first carried into a branch of this repository, its commits kept.
+# Run by a session, in the cloud or on a local computer (ready: `gh pr ready`, or the call the cloud's proxy gives where
+# GraphQL does not pass; changie on Linux and macOS, scripts/changie.sh), in a clone of this repository, on the branch of
+# the pull request, its work committed and pushed; a pull request from a fork is first carried into a branch of this
+# repository, its commits kept.
 # In order:
 #  1. waits while another pull request is in flight (ready, numbered and its checks running), up to 30 minutes;
 #  2. brings the branch up to date with main by a merge (never a rebase: no forced push); a conflict stops it;
@@ -58,7 +59,7 @@ while :; do
   others=$(api "repos/$repo/pulls?state=open&per_page=100" --jq ".[] | select(.draft | not) | select(.number != $n) | \"\(.number) \(.head.sha)\"")
   while read -r o sha; do
     [ -n "$o" ] || continue
-    v=$(api "repos/$repo/contents/VERSION?ref=$sha" --jq .content | base64 -d | tr -d '[:space:]')
+    v=$(api "repos/$repo/contents/VERSION?ref=$sha" --jq .content | base64 --decode | tr -d '[:space:]')
     [ "$v" != "$main_version" ] || continue
     running=$(api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.status != "completed")] | length')
     [ "$running" = 0 ] || busy="$busy #$o"
@@ -105,12 +106,16 @@ while :; do
   if ! git diff --cached --quiet; then
     git commit -q -m "Number: v$(tr -d '[:space:]' < VERSION)"
   fi
-  since=$(date -u -d '-5 seconds' +%Y-%m-%dT%H:%M:%SZ) triggered=false   # a few seconds for the clocks
+  since=$(python3 -c 'import time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 5)))') triggered=false   # a few seconds for the clocks
   [ "$(pr .head.sha)" = "$(git rev-parse HEAD)" ] || triggered=true
   git push -q origin "HEAD:$ref"
   head=$(git rev-parse HEAD)
   # 4. ready, then every check of the head; after a push or the switch to ready, a Check run started since then
-  if [ "$(pr .draft)" = true ]; then api -X POST "repos/$repo/pulls/$n/ccr/ready_for_review" > /dev/null; triggered=true; fi
+  if [ "$(pr .draft)" = true ]; then
+    why=$(gh pr ready "$n" -R "$repo" 2>&1) || api -X POST "repos/$repo/pulls/$n/ccr/ready_for_review" > /dev/null ||
+      { echo "pull request $n not marked ready: $why" >&2; exit 1; }
+    triggered=true
+  fi
   if $triggered; then
     until [ "$(api "repos/$repo/commits/$head/check-runs?check_name=check&per_page=100" --jq "[.check_runs[] | select(.started_at >= \"$since\")] | length")" != 0 ]; do
       [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "no Check run started on $head" >&2; exit 1; }
