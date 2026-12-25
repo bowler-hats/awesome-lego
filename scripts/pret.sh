@@ -59,7 +59,7 @@ while :; do
   others=$(api "repos/$repo/pulls?state=open&per_page=100" --jq ".[] | select(.draft | not) | select(.number != $n) | \"\(.number) \(.head.sha)\"")
   while read -r o sha; do
     [ -n "$o" ] || continue
-    v=$(api "repos/$repo/contents/VERSION?ref=$sha" --jq .content | base64 -d | tr -d '[:space:]')
+    v=$(api "repos/$repo/contents/VERSION?ref=$sha" --jq .content | base64 --decode | tr -d '[:space:]')
     [ "$v" != "$main_version" ] || continue
     running=$(api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.status != "completed")] | length')
     [ "$running" = 0 ] || busy="$busy #$o"
