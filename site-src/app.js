@@ -192,6 +192,7 @@ function vMakers(){const el=document.getElementById('v-makers');const all=D.bran
  const size={};items.forEach(({g})=>g.forEach(([k])=>size[k]=(size[k]||0)+1));
  items.sort((x,y)=>size[y.g[0][0]]-size[x.g[0][0]]||x.g[0][0].localeCompare(y.g[0][0])||x.b.name.localeCompare(y.b.name));
  const btn=(id,label)=>`<button type="button" data-brand="${id}">${esc(label)}</button>`,src=xs=>`<div class="src"><span class="lb">${t('sources')}${COLON}</span>${mkSrc(xs,true)}</div>`;  // on a phone the line runs on: brand, maker, sources
+ FIGS.makers=[own.length,t('ok_makers').replace('{n}',all.length)];
  el.innerHTML=`<h3>${t('mk_title')}</h3><div class="mk">`+
   `<div class="own"><h4>${t('mk_own')} (${own.length})</h4><ul>${own.map(b=>`<li>${btn(b.id,b.name)}${src(b.own)}</li>`).join('')}</ul></div>`+
   `<div><h4>${t('mk_ext')} (${ext.length})</h4><ul>${items.map(({b,g})=>`<li>${btn(b.id,b.name)}${g.map(([k,xs])=>`<div class="by">${esc(t('mk_by').replace('{m}',k))}</div>${src(xs)}`).join('')}</li>`).join('')}</ul></div>`+
@@ -211,6 +212,7 @@ function vBrands(){const el=document.getElementById('v-brands');
  const ink=pct=>{const mx=mix(pct);return CR(mx,FG)>=CR(mx,CD)?'var(--fg)':'var(--card)'};  // the darker or lighter text, whichever reads best on this cell
  const fit=pct=>{for(let p=pct;p<=100;p++){const mx=mix(p);if(Math.max(CR(mx,FG),CR(mx,CD))>=4.5)return p}return pct};  // a shade where neither text reads is darkened a little
  const cell=(r,i)=>{const pct=fit(Math.round(14+66*r.v[i]/max));return r.v[i]?`<button type="button" class="c" style="background:color-mix(in srgb,var(--seq) ${pct}%,var(--card));color:${ink(pct)}" data-f="${IC[i]}|${r.id}" aria-label="${esc(r.name)}, ${esc(catName(IC[i]))}${COLON}${r.v[i]}" data-tip="${esc(r.name)} · ${esc(catName(IC[i]))}${COLON}${r.v[i]}">${r.v[i]}</button>`:`<span class="c z" aria-hidden="true">·</span>`};
+ if(nv)FIGS.brands=[nv,t('ok_brands')];
  const half=Math.ceil(seen.length/2),part=rs=>`<div class="heat"><span class="h0"></span>${IC.map(c=>`<span class="h">${esc(shortCat(c))}</span>`).join('')}${rs.map(r=>`<span class="rn">${esc(r.name)}</span>${IC.map((_,i)=>cell(r,i)).join('')}`).join('')}</div>`;
  el.innerHTML=`<h3>${t('b_title')}</h3><p class="take">${esc(take)}</p><div class="heats" style="--k:${IC.length}">${part(seen.slice(0,half))}${part(seen.slice(half))}</div>${none.length?`<p class="unl"><b>${t('b_none')}${COLON}</b>${esc(none.map(r=>r.name).join(', '))}</p>`:''}<p class="note">${t('b_note')}</p>`;
  el.onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const[c,id]=b.dataset.f.split('|');go(()=>{toDir();resetAll();setQuery(brandName(id));st.cat.add(c);update()});toList()}}
@@ -225,6 +227,7 @@ const el=document.getElementById('v-pulse');const addM=(d,k)=>{const r=new Date(
  const top=Object.entries(old.reduce((a,r)=>(a[r.cat]=(a[r.cat]||0)+1,a),{})).sort((a,b)=>b[1]-a[1])[0];
  const take=L==='fr'?`Parmi les sites, chaînes, forums et logiciels, ${old.length} n'ont montré aucun signe de vie depuis 6 mois${top?`, surtout dans « ${catName(top[0])} » (${top[1]})`:''} ; ${nolast} n'ont pas de date observable. Œuvres, lieux, boutiques et marques n'y figurent pas : leurs publications ne les mesurent pas.`
   :`Among sites, channels, forums and software, ${old.length} have shown no sign of life for 6 months${top?`, mostly in "${catName(top[0])}" (${top[1]})`:''}; ${nolast} have no observable date. Works, places, shops and brands are left out: their posts do not measure them.`;
+ FIGS.pulse=[old.length,t('ok_pulse')];
  let s=`<svg class="pulse" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('p_note'))}">`;
  s+=`<rect x="${xs}" y="2" width="${x1-xs}" height="${H-26}" fill="var(--sunk)" rx="4"/><text class="ax" x="${(xs+x1)/2}" y="${H-6}" text-anchor="middle">${t('p_recent')}</text>`;
  const mm=d=>String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();  // the axis in figures, month and year (decision of 25/11/2026: no day, no ambiguity)
@@ -247,6 +250,7 @@ function vPassion(){const el=document.getElementById('v-passion'),P=D.passion;if
  const has=new Set(CTRY.map(c=>c[0])),f=x=>x.toFixed(1),lg=Math.log10;
  const rated=rows.map(r=>({...r,k:r.n/r.pop/avg}));
  const top=rated.filter(r=>r.n>=3).sort((a,b)=>b.k-a.k).slice(0,3),low=rated.filter(r=>r.pop>=4e7&&r.k<1).sort((a,b)=>a.k-b.k);
+ if(top[0])FIGS.passion=['×'+f(top[0].k),t('ok_passion').replace('{c}',cname(top[0].c))];
  const list=a=>a.map(r=>`${cname(r.c)} (×${f(r.k)})`).join(', ');
  const take=L==='fr'?`Parmi les pays d'au moins 3 communautés de fans reconnues, ${list(top)} en comptent le plus par habitant. ${low.length} grands pays restent sous la moyenne : ${low.map(r=>cname(r.c)).join(', ')}.`
   :`Among the countries with at least 3 recognised fan communities, ${list(top)} have the most per inhabitant. ${low.length} large countries stay below the average: ${low.map(r=>cname(r.c)).join(', ')}.`;
@@ -268,7 +272,10 @@ function vPassion(){const el=document.getElementById('v-passion'),P=D.passion;if
  const kept=[];el.querySelectorAll('svg text').forEach(x=>{const b=x.getBBox(),hit=kept.some(k=>b.x<k.x+k.width-1&&k.x<b.x+b.width-1&&b.y<k.y+k.height-1&&k.y<b.y+b.height-1);if(hit&&x.classList.contains('lb'))x.remove();else kept.push(b)});  // a country name that the estimate placed over another text is left out (its point keeps its tooltip)
  el.onclick=e=>{const p=nearest(e,el,'[data-c]');if(!p)return;go(()=>{toDir();resetAll();st.country=p.dataset.c;update()});toList()}}
 var drawn=false;matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(drawn)vBrands()});  // colours chosen by contrast are chosen again
-function drawInsights(){vPassion();vMakers();vBrands();vPulse();drawn=true}
+const FIGS={};  // the figure of each panel, set as it is drawn: [value, label]
+function drawInsights(){vPassion();vMakers();vBrands();vPulse();drawn=true;const k=document.getElementById('obs-k');
+ k.innerHTML=['passion','makers','pulse','brands'].filter(x=>FIGS[x]).map(x=>`<button type="button" class="kpi" data-to="v-${x}"><b>${FIGS[x][0]}</b><span>${esc(FIGS[x][1])}</span></button>`).join('');
+ k.onclick=e=>{const b=e.target.closest('[data-to]');if(!b)return;const p=document.getElementById(b.dataset.to),h=p.querySelector('h3');p.scrollIntoView();h.tabIndex=-1;h.focus({preventScroll:true})}}  // the keyboard goes on from the panel
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{hdr();if(MQ.matches)barH();measureBar();if(cur==='obs'){vPulse();vPassion()}},150)});
 // two views: directory, observatory; the address keeps the view
 const VIEWS={dir:document.getElementById('view-dir'),obs:document.getElementById('view-obs')};let cur='dir';

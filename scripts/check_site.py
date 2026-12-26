@@ -537,6 +537,11 @@ def main():
           if(!r.width)continue;if(r.right>p.right||r.left<p.left)o.push(e.textContent+' out of its panel');if(e.matches('.h')&&getComputedStyle(e).writingMode==='horizontal-tb'&&e.scrollWidth>e.clientWidth)o.push(e.textContent+' cut')}return o}""")
         if lost:
             out.append(("observatory", "#v-brands", ", ".join(lost[:4])))
+        for to in pg.evaluate("[...document.querySelectorAll('#obs-k [data-to]')].map(e=>e.dataset.to)") or ["none"]:
+            tap(f"#obs-k [data-to={to}]") if to != "none" else ""
+            top = pg.evaluate("i=>{const e=document.getElementById(i);return e&&e.contains(document.activeElement)?Math.round(e.getBoundingClientRect().top-document.querySelector('header.top').offsetHeight):null}", to)
+            if top is None or not -1 <= top <= 40:
+                out.append(("observatory", f"#obs-k [data-to={to}]", f"the figure leads to its panel at {top} px under the header, focus included"))
         c.close()
         record(f"{lang} corrected defects", out + [("script error", "", e[:160]) for e in errs])
 
