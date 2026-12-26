@@ -12,6 +12,6 @@ concurrency:
   # time here also keeps the shared workflow's own group (one waiting run only) from ever holding a second
 jobs:
   version:
-    uses: bowler-hats/.github/.github/workflows/version.yml@a40e9306594433911769f07bc521e42e684b478e # v0.6.1
+    uses: bowler-hats/.github/.github/workflows/version.yml@ea94eec44ea2c02b9211058beae9e82b0d0112c4 # v0.12.3
     permissions:
       contents: write   # tag and GitHub release, the shared workflow's one job

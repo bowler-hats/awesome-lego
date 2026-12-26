@@ -1,3 +1,0 @@
-kind: none
-body: 'Automation: Release tags and publishes each version through the organization''s shared release workflow, from .changes/vX.Y.Z.md. The files of .changes/ now carry the v of their version, as that workflow reads them.'
-time: 2026-12-11T08:37:42.611525612Z
