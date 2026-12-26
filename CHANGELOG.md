@@ -4,6 +4,9 @@ One short entry per version; the details are in its pull request and its commits
 
 # v4.x — The directory for builders of every age: children, their parents and teachers, as well as adults; an about page says how it is made and how to take part.
 
+## v4.15.3 (2026-12-26)
+Bricks Factory (Vedène): the address of its news feed, gone since its website was redone, is removed from the data. Its page, texts and rank stay the same.
+
 ## v4.15.2 (2026-12-26)
 Automation: Release tags and publishes each version through the organization's shared release workflow, from .changes/vX.Y.Z.md. The files of .changes/ now carry the v of their version, as that workflow reads them.
 
