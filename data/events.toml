@@ -1028,7 +1028,7 @@ kind = "third-party"
 [[resource]]
 id = "landebrick"
 name = "Landébrick"
-url = "https://www.cdp29.fr/fr/agenda/view/1043/landebrick/"
+url = "https://www.cdp29.fr/2026/10/24/landebrick/"
 group = "conventions"
 rank = {FR = 2}
 rank_reason_en = "LEGO festival at the Landévennec abbey with a participatory giant mosaic; the 2026 edition was the fifth."
@@ -2270,7 +2270,7 @@ last_activity = "2026-12-02"
 confidence = "high"
 city = "Singapore"
 city_fr = "Singapour"
-next_date = "2026-12-19"
+next_date = "2027-11-27"
 recurrence_en = "Yearly"
 recurrence_fr = "Chaque année"
 status = "active"
@@ -2806,30 +2806,30 @@ kind = "read"
 [[resource]]
 id = "fani-klockow-kalendarz-2027"
 name = "Fani Klocków: kalendarz klockowych eventów 2027"
-url = "https://faniklockow.pl/2026/11/29/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
+url = "https://faniklockow.pl/2026/12/10/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
 group = "calendars"
 rank = {PL = 1}
-rank_reason_en = "Agenda for 2027 posted on 29 Nov 2026 with 6 events, each with date, venue, organiser, description and ticket price where published."
-rank_reason_fr = "Agenda 2027 publié le 29 nov. 2026 avec 6 événements, chacun avec date, lieu, organisateur, description et prix du billet lorsqu'il est publié."
+rank_reason_en = "Agenda for 2027 updated on 10 Dec 2026 with 7 events, each with date, venue, organiser, description and ticket price where published."
+rank_reason_fr = "Agenda 2027 mis à jour le 10 déc. 2026 avec 7 événements, chacun avec date, lieu, organisateur, description et prix du billet lorsqu'il est publié."
 covers = ["events", "official", "alternative"]
 languages = ["pl"]
 countries = ["PL"]
-summary_en = "Agenda for 2027 posted on 29 Nov 2026, with date, venue, organiser, description and ticket price of each event, and a colour-coded month grid."
-summary_fr = "Agenda de 2027 publié le 29 nov. 2026, avec date, lieu, organisateur, description et prix du billet de chaque événement, et une grille mensuelle en couleurs."
+summary_en = "Agenda for 2027 updated on 10 Dec 2026, with date, venue, organiser, description and ticket price of each event, and a colour-coded month grid."
+summary_fr = "Agenda de 2027 mis à jour le 10 déc. 2026, avec date, lieu, organisateur, description et prix du billet de chaque événement, et une grille mensuelle en couleurs."
 strengths_en = ["Legend separating brick events, shop events, exhibitions and other events", "Includes events with several brick brands, not only LEGO", "A 2026 edition of the same agenda exists"]
 strengths_fr = ["Légende distinguant événements de briques, événements de boutiques, expositions et autres événements", "Inclut des événements avec plusieurs marques de briques, pas seulement LEGO", "Une édition 2026 du même agenda existe"]
-weaknesses_en = ["Only 6 events listed when read, for January, March, June and September", "No April entry, although LEGO Fan CoLab lists the Poznań brick festival on 3 and 4 Apr 2027"]
-weaknesses_fr = ["Seulement 6 événements listés à la lecture, pour janvier, mars, juin et septembre", "Aucune entrée en avril, alors que LEGO Fan CoLab indique le festival de briques de Poznań les 3 et 4 avr. 2027"]
-size = [{n = 6, unit = "events"}]
-last_activity = "2026-11-29"
+weaknesses_en = ["Only 7 events listed when read, for January, March, April, June and September", "One of them is the Pyrkon festival, whose brick zone was not yet announced"]
+weaknesses_fr = ["Seulement 7 événements listés à la lecture, pour janvier, mars, avril, juin et septembre", "L'un d'eux est le festival Pyrkon, dont la zone de briques n'était pas encore annoncée"]
+size = [{n = 7, unit = "events"}]
+last_activity = "2026-12-10"
 confidence = "high"
 status = "active"
-checked = "2026-12-05"
+checked = "2026-12-26"
 added = "2026-11-25"
 
 [[resource.sources]]
-url = "https://faniklockow.pl/2026/11/29/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
-date = "2026-12-05"
+url = "https://faniklockow.pl/2026/12/10/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
+date = "2026-12-26"
 kind = "read"
 
 [[resource]]
@@ -2952,8 +2952,8 @@ name = "National Brick Events"
 url = "https://www.nationalbrickevents.co.uk/"
 group = "conventions"
 rank = {GB = 5}
-rank_reason_en = "Touring family brick shows with twelve dates announced from 6 Dec 2026 to 31 Jan 2027 and a children's play area; read on 5 Dec 2026."
-rank_reason_fr = "Salons de briques itinérants pour les familles, avec douze dates annoncées du 6 déc. 2026 au 31 janv. 2027 et un espace de jeu pour enfants ; lus le 5 déc. 2026."
+rank_reason_en = "Touring family brick shows with twelve dates announced from 2 Jan to 7 Feb 2027 and a children's play area; read on 26 Dec 2026."
+rank_reason_fr = "Salons de briques itinérants pour les familles, avec douze dates annoncées du 2 janv. au 7 févr. 2027 et un espace de jeu pour enfants ; lus le 26 déc. 2026."
 covers = ["events"]
 languages = ["en"]
 countries = ["GB"]
@@ -2961,22 +2961,22 @@ access = "paid"
 audience = ["children"]
 summary_en = "One-day touring shows with a play area where children build with hundreds of bricks, brick-built displays, and rare and retired sets for sale."
 summary_fr = "Journées itinérantes avec aire de jeu où les enfants construisent avec des centaines de briques, expositions de créations en briques et sets rares ou retirés à la vente."
-strengths_en = ["Shows in many towns: twelve dates listed between 6 Dec 2026 and 31 Jan 2027, in different regions", "Family ticket for 2 adults and 2 children aged 5 to 12, and free entry for children under 5 with a paying adult", "Early entry from 10 in the morning on a dedicated ticket"]
-strengths_fr = ["Salons dans de nombreuses villes : douze dates listées du 6 déc. 2026 au 31 janv. 2027, dans différentes régions", "Billet famille pour 2 adultes et 2 enfants de 5 à 12 ans, et entrée gratuite pour les enfants de moins de 5 ans avec un adulte payant", "Entrée anticipée dès 10 heures avec un billet dédié"]
-weaknesses_en = ["Contact only through a web form on the pages read", "Tickets at the door depend on availability and many shows sell out in advance", "Two shows can fall on the same day, for example 13 Dec 2026 in Bolton and Woking"]
-weaknesses_fr = ["Contact uniquement par formulaire web sur les pages lues", "Billets sur place selon disponibilité et nombreux salons complets à l'avance", "Deux salons peuvent avoir lieu le même jour, par exemple le 13 déc. 2026 à Bolton et à Woking"]
+strengths_en = ["Shows in many towns: twelve dates listed between 2 Jan and 7 Feb 2027, in different regions", "Family ticket for 2 adults and 2 children aged 5 to 12, and free entry for children under 5 with a paying adult", "Early entry from 10 in the morning on a dedicated ticket"]
+strengths_fr = ["Salons dans de nombreuses villes : douze dates listées du 2 janv. au 7 févr. 2027, dans différentes régions", "Billet famille pour 2 adultes et 2 enfants de 5 à 12 ans, et entrée gratuite pour les enfants de moins de 5 ans avec un adulte payant", "Entrée anticipée dès 10 heures avec un billet dédié"]
+weaknesses_en = ["Contact only through a web form on the pages read", "Tickets at the door depend on availability and many shows sell out in advance", "Two shows can fall on the same day, for example 10 Jan 2027 in Basildon and Kilmarnock"]
+weaknesses_fr = ["Contact uniquement par formulaire web sur les pages lues", "Billets sur place selon disponibilité et nombreux salons complets à l'avance", "Deux salons peuvent avoir lieu le même jour, par exemple le 10 janv. 2027 à Basildon et à Kilmarnock"]
 status = "active"
 last_activity = "2026-11-25"
-checked = "2026-12-05"
+checked = "2026-12-26"
 added = "2026-11-25"
 confidence = "high"
-next_date = "2026-12-06"
+next_date = "2027-01-02"
 recurrence_en = "Touring: several shows a month across the United Kingdom"
 recurrence_fr = "Itinérant : plusieurs salons par mois au Royaume-Uni"
 
 [[resource.sources]]
 url = "https://www.nationalbrickevents.co.uk/"
-date = "2026-12-05"
+date = "2026-12-26"
 kind = "official"
 
 [[resource.sources]]
