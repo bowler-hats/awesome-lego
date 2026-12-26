@@ -1533,7 +1533,6 @@ url = "https://bricksfactory.fr/"
 rank = {FR = 1}
 rank_reason_en = "Workshops, holiday courses, parties and free building sessions with a Bricks Café, open Monday to Saturday year-round."
 rank_reason_fr = "Ateliers, stages de vacances, fêtes et séances de construction libre avec un Bricks Café, ouvert du lundi au samedi toute l'année."
-feed = "https://bricksfactory.fr/feed/"
 group = "cafes-and-bars"
 covers = ["official", "places"]
 audience = ["children"]

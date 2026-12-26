@@ -8,6 +8,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -136,6 +137,13 @@ class Pages(unittest.TestCase):
         # the job "link" of .github/workflows/preview.yml reads PAGES with this pattern, without running Python
         found = re.findall(r'^PAGES = "([^"]*)"', (ROOT / "scripts" / "build.py").read_text(encoding="utf-8"), re.M)
         self.assertEqual(found, [build.PAGES])
+
+    def test_repository_name_written_once(self):  # scripts/pret.sh reads it with sed; the other scripts import it
+        line = next(x for x in (ROOT / "scripts" / "pret.sh").read_text(encoding="utf-8").splitlines() if x.startswith("repo="))
+        r = subprocess.run(["bash", "-c", line + '\nprintf %s "$repo"'], cwd=ROOT, capture_output=True, text=True, check=True)
+        self.assertEqual(r.stdout, build.REPO)
+        found = [f.name for f in sorted((ROOT / "scripts").iterdir()) if f.is_file() and build.REPO in f.read_text(encoding="utf-8")]
+        self.assertEqual(found, ["build.py"])
 
     def test_feed_identifiers_stay(self):  # RFC 4287, 4.2.6: an identifier does not change when the website moves
         with contextlib.redirect_stdout(io.StringIO()):

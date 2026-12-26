@@ -19,7 +19,7 @@ import tomllib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SITE = ROOT / "site"
-REPO = "bowler-hats/awesome-lego"
+REPO = "bowler-hats/awesome-lego"  # the one place the scripts write this name
 PAGES = "https://3001.club/"  # the website (custom domain of GitHub Pages, since 27/11/2026); the one place this address is written
 FEED_ID = "https://actarus314.github.io/awesome-lego/"  # base of the Atom identifiers, not an address: frozen at the first one, so that readers never see the same entries again as new (RFC 4287, 4.2.6)
 LANGS = ("en", "fr")
