@@ -532,9 +532,14 @@ def main():
             out.append(("observatory", ring, f"a touch 15 px from a ring gives {got or 'no address'}, not its entry"))
         if (got := tap(other)) != "#observatory":
             out.append(("observatory", other, f"a touch on a country without entry opens {got or 'the directory'}"))
+        name = ".passion text[data-c]"  # a name on the chart opens its own country, not the one whose point is nearest
+        tap(ring)
+        for cc in pg.evaluate("s=>[...document.querySelectorAll(s)].map(e=>e.dataset.c)", name) or ["none"]:
+            if cc == "none" or f"country={cc}" not in (got := tap(f"{name[:-1]}='{cc}']")):
+                out.append(("observatory", name, f"a touch on the name of {cc} gives {'nothing, no name leads to its country' if cc == 'none' else got or 'no address'}"))
         tap(other)
         lost = pg.evaluate("""()=>{const p=document.getElementById('v-brands').getBoundingClientRect(),o=[];for(const e of document.querySelectorAll('#v-brands .h,#v-brands .rn,#v-brands .c')){const r=e.getBoundingClientRect();
-          if(!r.width)continue;if(r.right>p.right||r.left<p.left)o.push(e.textContent+' out of its panel');if(e.matches('.h')&&getComputedStyle(e).writingMode==='horizontal-tb'&&e.scrollWidth>e.clientWidth)o.push(e.textContent+' cut')}return o}""")
+          if(!r.width)continue;if(r.right>p.right||r.left<p.left)o.push(e.textContent+' out of its panel');if(e.matches('.h'))for(const w of e.textContent.matchAll(/[^\\s-]+/g)){const g=document.createRange();g.setStart(e.firstChild,w.index);g.setEnd(e.firstChild,w.index+w[0].length);if(e.scrollWidth>e.clientWidth||g.getClientRects().length>1)o.push(w[0]+' cut')}}return o}""")
         if lost:
             out.append(("observatory", "#v-brands", ", ".join(lost[:4])))
         for to in pg.evaluate("[...document.querySelectorAll('#obs-k [data-to]')].map(e=>e.dataset.to)") or ["none"]:
