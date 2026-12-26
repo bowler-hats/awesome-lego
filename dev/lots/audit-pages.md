@@ -54,9 +54,36 @@ Demande de l'annuaire :
 - **A6** AL-46, points de l'annuaire et des pages communes : libellés des tuiles à au moins 6 px du bord à 320 px dans les deux langues (mesure) ; colonne du bandeau d'une marque sans logo tenue sans `:has()` ; lien de catégorie de « Par où commencer » lisible comme un lien ; `#` vide du bouton de langue de la page À propos et survol d'onglet de l'en-tête des aperçus corrigés ou clos s'ils ne se reproduisent plus ; étiquettes `pt` et `es` : tranchées dans la demande, avec leur raison.
 - **A7** Contrôles verts : `scripts/check_site.py` avec et sans `--dejavu`, étalons des lots garde-attente et focus-marque (si `site-src/app.js` change), `scripts/measure_speed.py` selon la règle de vitesse (le premier écran change), tests, `build.py --check`, `hygiene.py`, `changes.py check` ; fragment `minor`.
 
-Demande de l'Observatoire : critères à écrire ici avant son travail.
+Demande de l'Observatoire : critères B1 à B10, plus bas.
 
 **Critère de correction des relectures** : se corrigent les constats qui touchent un critère A1 à A7, l'étalon d'un contrôle, ou une régression (téléphone, mode sombre, vitesse, place gardée) ; les autres suivent l'étape 3 de la clôture (geste sûr, ligne du registre, écart motivé).
+
+## Observatoire : revérification sur la v4.15.1 (26/12, avant 11 h 30, site construit en local, captures à 320, 390, 560, 1024 et 1440 px, clair et sombre, en français et en anglais)
+
+Toujours là : pas d'ouverture (4) ; « Fabricant non établi » en mur de couleur d'accent, 17 noms (5) ; en-têtes coupés sur téléphone (6) ; Nouvelle-Zélande sans nom à 390 px (7) ; barre jaune des titres, majuscules à chasse fixe (1, reste de l'annuaire) ; cercles de « Dernier signe de vie » de 11 px, frise entre 480 et 640 px serrée avec 90 px perdus à droite (AL-46). AL-103, AL-104 (place perdue et « C-48/09 P » coupé) et AL-105 : reproduits.
+
+Nouveaux :
+8. La frise donne « 0 » actif aux Marques, Boutiques et Lieux à visiter, que son texte dit non mesurés : un 0 qui se lit comme « toutes muettes ».
+9. À 1440 px, environ 790 px vides sous la frise, à côté du tableau des marques, deux fois plus haut.
+10. À 320 px, la colonne YouTube du tableau des marques est hors de l'écran, sans rien qui le dise.
+11. Nuage : le sens du bleu et du gris n'est dit nulle part ; la ligne pointillée barre des noms (Allemagne, Italie) ; à 390 px, des points couvrent les chiffres de l'axe.
+
+## Critères d'acceptation de l'Observatoire (écrits le 26/12 à 11 h 23, avant le travail)
+
+- **B1** Une ouverture : titre visible et ce que la page montre, en deux variantes (`Preview-compare:`) ; le choix revient au mainteneur. Preuve : captures.
+- **B2** Aucune marque de gabarit : plus de barre jaune ni de majuscules à chasse fixe dans `#view-obs` ; bandeau d'une marque sans bord gauche épais (AL-105), sa couleur gardée sur tout le tour. Preuve : captures, règles retirées de `site-src/style.css`.
+- **B3** « Fabricant non établi » : noms en couleur de texte, toujours cliquables et reconnaissables comme tels.
+- **B4** Tableau des marques : aucun mot d'en-tête coupé et les cinq colonnes visibles sans défilement de 320 à 1440 px, dans les deux langues, `--dejavu` compris ; cases d'au moins 24 px. Preuve : mesure par script.
+- **B5** Frise : seules les catégories mesurées ; un appui à 22 px d'un cercle au plus ouvre le plus proche ; aucune bande vide de plus de 20 px à droite, forme étroite jusqu'à 600 px de dessin. Preuve : mesure et essai par script.
+- **B6** Grand écran : pas de colonne vide sous un graphique à 1280 et 1440 px. Preuve : captures.
+- **B7** Nuage : sens des couleurs écrit, noms lisibles sur la ligne, chiffres de l'axe dégagés, la Nouvelle-Zélande nommée à 390 px. Preuve : captures.
+- **B8** AL-103 : en-tête et cellules de « Category » en cellules de tableau, alignés avec leur ligne à 1280 px. AL-104 : place gardée à 2 px près au changement de langue sur la page À propos (300, 600 et 1500 px, à 390 et 1280 px), avec un contrôle rouge avant et vert après ; « C-48/09 P » jamais coupé de 320 à 1440 px.
+- **B9** Téléphone (320 à 390 px) sans régression face à la v4.15.1, élément par élément ; page pas plus longue. Mode sombre : cartes gardées.
+- **B10** Contrôles verts : `scripts/check_site.py` avec et sans `--dejavu`, tests, `build.py --check`, `hygiene.py`, `changes.py check` ; fragment `minor`.
+
+Non-objectifs : les données de l'Observatoire, l'ordre des quatre blocs, l'accès au clavier des points des graphiques (déjà absent, à part).
+
+**Critère de correction des relectures** : se corrigent les constats qui touchent B1 à B10 ou une régression ; les autres suivent l'étape 3 de la clôture.
 
 ## Mesures
 
@@ -74,3 +101,17 @@ Demande de l'annuaire : #77 (30/11). Formes à choisir : 83df98e (carte ouverte,
 - AL-97 : cas « #langbtn in brand mode » de `check_site.py`, rouge sur 19968af (bloc replié, carte à 18 px), vert sur la branche ; reproduction à 390 px : carte à 15896 px au lieu de 245 avant, 245 après.
 - AL-46 : `#` vide de la page À propos non reproduit (0 et 600 px, 1280 et 390 px) ; `pt` et `es` laissés tels quels (décision du 24/11, codes de langue sans infobulle ; aucun visiteur ne les a signalés).
 - Étalons garde-attente 8 sur 8 et focus-marque 7 sur 7, `check_site.py` avec et sans `--dejavu` vert, sur la tête après les corrections de la relecture.
+
+Demande de l'Observatoire (26/12, 11 h 45). Formes à choisir : 7861906 (titre et phrase), cc0e17c (titre, phrase et quatre chiffres qui mènent aux panneaux) ; la forme écartée se retire par l'annulation de cc0e17c, le reste est commun.
+
+| Hauteur de la page (px) | en 320 | en 390 | fr 320 | fr 390 | en 1440 | fr 1440 |
+|---|---|---|---|---|---|---|
+| v4.15.1 | 5697 | 5245 | 5800 | 5273 | 3212 | 3221 |
+| phrase | 5693 | 5245 | 5793 | 5240 | 3260 | 3245 |
+| phrase et chiffres | 5922 | 5478 | 6022 | 5473 | 3361 | 3365 |
+
+- **B9 ne tient que pour la première forme** : les quatre chiffres allongent la page d'environ 230 px sur téléphone ; ce coût est donné au mainteneur avec le choix.
+- Contrôle nouveau « corrected defects » (`scripts/check_site.py`), rouge sur la v4.15.1, vert après : cellules du tableau, place sur la page À propos, appui près d'un cercle et sur un pays sans fiche, en-têtes et colonnes du tableau des marques à 320 px, chiffres de l'ouverture.
+- Relecture (Opus, 26/12) : 0 bloquant, 2 à corriger (pays sans fiche qui en ouvrait un autre au doigt ; page plus longue sur téléphone), 11 mineurs, dont 9 corrigés ; écartés : la France sans nom sur le nuage à 768 px (son point garde l'infobulle), « Mattel Brick Shop » sur deux lignes à 1440 px (les en-têtes ont besoin de la largeur).
+- Contre-vérification (Opus, 26/12) : 0 bloquant, 3 à corriger, 1 mineur, les quatre corrigés. Au doigt, un nom de pays ouvre son propre pays (il ouvrait le point le plus proche) ; le point touché est celui dont le centre est le plus proche, même sous un autre : les 12 pays sans fiche n'ouvrent plus rien à 320 px, dans les deux langues (4 ouvraient un voisin). La note du nuage dit « là où la place le permet » : le centre d'un point reste caché pour 5 ou 6 pays sur 44 sous 390 px (9 avant), aucun à partir de 768 px.
+- Le contrôle « corrected defects » voit maintenant un mot coupé dans un en-tête : rouge sur la v4.15.1 et sur une copie qui reprend l'ancien style, vert sur la branche.
