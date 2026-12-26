@@ -36,7 +36,7 @@ import trends  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "metrics.json"
-UA = "awesome-lego-refresh/1.0 (+https://github.com/bowler-hats/awesome-lego)"
+UA = f"awesome-lego-refresh/1.0 (+{build.REPO_URL})"
 TODAY = dt.date.today()
 SITE_METRICS = build.PAGES + "metrics.json"   # the measurements of the published website alone (scripts/build.py), not its whole data.json
 MAX_BYTES = 2_000_000   # a feed or an API answer read in full is far below; the same cap as scripts/discover_feeds.py

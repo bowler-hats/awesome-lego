@@ -16,8 +16,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from build import REPO_URL  # noqa: E402  (the one place of each address)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-UA = "Mozilla/5.0 (compatible; awesome-lego-autofix/1.0; +https://github.com/bowler-hats/awesome-lego)"
+UA = f"Mozilla/5.0 (compatible; awesome-lego-autofix/1.0; +{REPO_URL})"
 TODAY = dt.date.today().isoformat()
 
 

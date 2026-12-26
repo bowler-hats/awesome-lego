@@ -17,10 +17,11 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from build import REPO_URL  # noqa: E402  (the one place of each address)
 from refresh import newest_date  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-UA = "Mozilla/5.0 (compatible; awesome-lego-feeds/1.0; +https://github.com/bowler-hats/awesome-lego)"
+UA = f"Mozilla/5.0 (compatible; awesome-lego-feeds/1.0; +{REPO_URL})"
 COMMON = ["feed/", "rss", "rss.xml", "feed.xml", "atom.xml", "index.xml", "blog/feed/", "news/feed/"]
 LINK = re.compile(r"<link\b[^>]*>", re.I)
 

@@ -41,12 +41,13 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from build import REPO_URL  # noqa: E402  (the one place of each address)
 from refresh import LIMIT, cut, date_en  # noqa: E402  (one way of writing a date, one size of an issue)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINE = re.compile(r"^\* \[[^\]]+\] <(?P<url>[^>]+)> \(at (?P<at>\d+:\d+)\) \| (?P<why>.*)$")
 FILE = re.compile(r"^### (?:Errors|Timeouts) in (?P<file>\S+)")
-UA = "awesome-lego-links/1.0 (+https://github.com/bowler-hats/awesome-lego)"
+UA = f"awesome-lego-links/1.0 (+{REPO_URL})"
 API = "https://api.globalping.io/v1"
 ACCEPT = {401, 403, 405, 429}   # as lychee in links.yml: a bot check, another method, a rate limit
 PROBES = [{"magic": "europe+eyeball", "limit": 2}, {"magic": "north america+eyeball", "limit": 1}]
