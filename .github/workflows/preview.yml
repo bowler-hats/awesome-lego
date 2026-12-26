@@ -81,12 +81,12 @@ jobs:
           pages=$(sed -n 's/^PAGES = "\([^"]*\)".*/\1/p' scripts/build.py)   # the address of the website (tests/test_build.py checks this reading)
           [ -n "$pages" ] || { echo "PAGES not found in scripts/build.py"; exit 1; }
           url="${pages}preview/${N}/"
-          unchanged=" $(printf '%s' "$UNCHANGED" | tr -cd '0-9 ') "
+          same=" $(printf '%s' "$UNCHANGED" | tr -cd '0-9 ') "
           if [ "$ACTION" = closed ]; then body="<!-- preview -->
           Preview removed: the pull request is closed."
           elif [ "$BUILD" != success ]; then body="<!-- preview -->
           The **Preview** run of commit ${SHA:0:7} did not finish (${BUILD}): no new preview; see the run in the Actions tab."
-          elif [ "${unchanged#* "$N" }" != "$unchanged" ]; then body="<!-- preview -->
+          elif [ "${same#* "$N" }" != "$same" ]; then body="<!-- preview -->
           Commit ${SHA:0:7} changes nothing on the published website: no preview."
           else
           body="<!-- preview -->

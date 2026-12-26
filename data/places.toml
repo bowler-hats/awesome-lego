@@ -1333,7 +1333,7 @@ date = "2026-11-24"
 [[resource]]
 id = "builders-brew-cafe"
 name = "Builder's Brew Café"
-url = "https://buildersbrewcafe.com/"
+url = "https://www.buildersbrewcafe.com/"
 group = "cafes-and-bars"
 rank = {intl = 3, GB = 2}
 rank_reason_en = "LEGO sets built at the table with a drink, and 45 pre-sorted boxes on The Brick Wall to build from at tables booked upstairs."
@@ -1533,7 +1533,6 @@ url = "https://bricksfactory.fr/"
 rank = {FR = 1}
 rank_reason_en = "Workshops, holiday courses, parties and free building sessions with a Bricks Café, open Monday to Saturday year-round."
 rank_reason_fr = "Ateliers, stages de vacances, fêtes et séances de construction libre avec un Bricks Café, ouvert du lundi au samedi toute l'année."
-feed = "https://bricksfactory.fr/feed/"
 group = "cafes-and-bars"
 covers = ["official", "places"]
 audience = ["children"]
@@ -1547,7 +1546,7 @@ strengths_fr = ["Construction libre avec un large choix de briques LEGO, sans r�
 weaknesses_en = ["Oriented to children and families rather than adult builders"]
 weaknesses_fr = ["Orienté vers les enfants et les familles plutôt que vers les constructeurs adultes"]
 status = "active"
-last_activity = "2025-01-30"
+last_activity = "2026-09-02"
 checked = "2026-12-05"
 added = "2026-11-23"
 confidence = "medium"

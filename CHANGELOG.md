@@ -4,6 +4,16 @@ One short entry per version; the details are in its pull request and its commits
 
 # v4.x — The directory for builders of every age: children, their parents and teachers, as well as adults; an about page says how it is made and how to take part.
 
+## v4.15.3 (2026-12-26)
+Bricks Factory (Vedène): the address of its news feed, gone since its website was redone, is removed from the data. Its page, texts and rank stay the same.
+
+## v4.15.2 (2026-12-26)
+Automation: Release tags and publishes each version through the organization's shared release workflow, from .changes/vX.Y.Z.md. The files of .changes/ now carry the v of their version, as that workflow reads them.
+
+Data fixes: three addresses moved for good (Landébrick, Fani Klocków, Builder's Brew Café). ENBLOCK and National Brick Events show their next date, and the Polish agenda of 2027 its seven events.
+
+Automation: Release only tags and publishes the new version through the organization's shared workflow, and no longer rewrites the notes of earlier releases. The one job that can write there no longer needs a script of this repository.
+
 ## v4.15.1 (2026-12-10)
 Versions: numbered X.Y.Z and written in the pull request before its merge, checked by Check against its fragments, so main never holds a change without its number. About page: says how a change is checked and merged.
 

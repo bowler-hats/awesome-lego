@@ -16,7 +16,6 @@
 # maintainer's word is in the session's thread; --no-merge stops after 4. Prints what it waited for and how often main
 # moved under it (the measure of collisions).
 set -euo pipefail
-repo=bowler-hats/awesome-lego
 n=${1:?usage: scripts/pret.sh <pull request number> [--no-merge] [--approved]}
 shift
 merge=true approved=false
@@ -28,6 +27,8 @@ for a in "$@"; do
   esac
 done
 cd "$(git rev-parse --show-toplevel)"
+repo=$(sed -n 's/^REPO = "\([^"]*\)".*/\1/p' scripts/build.py)   # the repository, written there once (tests/test_build.py checks this reading)
+[ -n "$repo" ] || { echo "REPO not found in scripts/build.py" >&2; exit 1; }
 t0=$SECONDS waited=0 moved=0
 generated='README\.md|full-list\.md|\.github/ISSUE_TEMPLATE/add-resource\.yml|media/site-preview(-dark)?\.png'   # written by scripts/build.py and readme_image.py
 api() { gh api "$@"; }

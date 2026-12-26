@@ -33,7 +33,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build  # noqa: E402  the address of the website, written once
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REPO = os.environ.get("GITHUB_REPOSITORY", "bowler-hats/awesome-lego")
+REPO = os.environ.get("GITHUB_REPOSITORY", build.REPO)
 PAGES = build.PAGES
 MAX = 20   # previews built per run: beyond, the oldest open requests go without
 MAX_COMMITS = 10   # commits kept per pull request, the head included (maintainer, 28 Nov 2026)
