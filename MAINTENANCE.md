@@ -189,6 +189,7 @@ How, task by task:
   - a script or security policy error;
   - a word of the strengths or weaknesses that the search does not find;
   - the list drawn in parts (the first cards at once, the others when the browser is idle): empty cards left, or a link to one entry, printing, a search typed at once or the change of language that misses a card not drawn yet;
+  - the change of language on the about page that loses the paragraph read (1280 px, where the heading of a section sticks under the header);
   - the wait for the second data block: the home page is sent up to that block, a visitor's gestures are played meanwhile (an entry, then a filter or the Observatory; a line of "Where to start"; a link to an entry; `details.json` read in brand mode; a search typed; a change of language), then the rest: the page must do what was asked last, keep the address and the place, and nothing may move as the list arrives (390x844 to 3840x2160); not in data-only runs, which change no script (`--wait-only` runs these checks alone);
   - `details.json` arriving later, which redraws the list: after a line "brand" of "Where to start", on an unfolded card of a brand mode, during a search and in the table, the focus, the unfolded card and the place on the page must stay, and a click that redraws the list meanwhile stops the page there (run with the checks of the wait);
   - on phones, a search bar on more than two lines, a field under 16 px (a phone zooms into it);
