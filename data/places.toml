@@ -1333,7 +1333,7 @@ date = "2026-11-24"
 [[resource]]
 id = "builders-brew-cafe"
 name = "Builder's Brew Café"
-url = "https://buildersbrewcafe.com/"
+url = "https://www.buildersbrewcafe.com/"
 group = "cafes-and-bars"
 rank = {intl = 3, GB = 2}
 rank_reason_en = "LEGO sets built at the table with a drink, and 45 pre-sorted boxes on The Brick Wall to build from at tables booked upstairs."
