@@ -165,7 +165,7 @@ How, task by task:
 - Writes the fragment `.changes/unreleased/review-YYYY-MM.yaml` (kind `minor`) from the draft of `scripts/changelog.py` and opens **Monthly review YYYY-MM**; `scripts/pret.sh` gives the number before the merge.
 
 ### Intake
-- `scripts/intake.py` reads the event from its file and writes the label and the acknowledgement, both fixed texts: nothing of the issue reaches a command or the comment; the job can only label and comment (`issues: write`).
+- `scripts/intake.py` reads the event from its file and writes the label and the acknowledgement, both fixed texts: nothing of the issue reaches a command or the comment. It runs in the job `read`, which has no right; the job `intake` receives the two texts (base64), accepts only the two labels of the forms, and can only label and comment (`issues: write`), without running any code of the repository.
 - The label of a form is not always set (#65 came without it): the title (`Add:`, `Fix:`) with the headings of the form is enough; an issue edited later is not read again.
 
 ### Check
