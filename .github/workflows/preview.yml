@@ -63,23 +63,21 @@ jobs:
     permissions:
       pull-requests: write   # one comment with the link, kept up to date
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}   # main's scripts only: nothing of the pull request runs here
-          sparse-checkout: |
-            scripts/build.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
+      # no checkout: the job that can write runs no file of the repository (guard rule G5); it reads PAGES from main's
+      # build.py as text at the pull request's base commit (a public file, fetched without a token) and never runs it
       - env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}   # main's commit this pull request is based on: a fixed file
           N: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
           ACTION: ${{ github.event.action }}
           UNCHANGED: ${{ needs.build.outputs.unchanged }}   # written by the pull request's code: read as numbers only
           BUILD: ${{ needs.build.result }}   # success, failure, or skipped (a merged pull request)
         run: |
-          pages=$(sed -n 's/^PAGES = "\([^"]*\)".*/\1/p' scripts/build.py)   # the address of the website (tests/test_build.py checks this reading)
-          [ -n "$pages" ] || { echo "PAGES not found in scripts/build.py"; exit 1; }
+          src=$(curl -fsSL --proto '=https' --proto-redir '=https' --max-time 30 --retry 3 \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$BASE/scripts/build.py")
+          pages=$(printf '%s\n' "$src" | sed -n 's/^PAGES = "\([^"]*\)".*/\1/p')   # the address of the website (tests/test_build.py checks this reading)
+          [[ "$pages" =~ ^https://[A-Za-z0-9.-]+/([A-Za-z0-9._~-]+/)*$ ]] || { echo "PAGES missing or not a plain https address in scripts/build.py"; exit 1; }
           url="${pages}preview/${N}/"
           same=" $(printf '%s' "$UNCHANGED" | tr -cd '0-9 ') "
           if [ "$ACTION" = closed ]; then body="<!-- preview -->
