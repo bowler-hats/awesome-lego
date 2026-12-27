@@ -127,6 +127,11 @@ class Workflow(unittest.TestCase):
         self.assertIn("issues: write", y)
         self.assertNotIn("contents: write", y)
 
+    def test_the_writing_job_accepts_exactly_the_labels_of_the_forms(self):
+        y = (ROOT / ".github" / "workflows" / "intake.yml").read_text(encoding="utf-8")
+        case = re.search(r'(?m)^\s*("new resource"\|correction|[^)\n]*\|[^)\n]*)\) gh issue edit', y).group(1)
+        self.assertEqual({w.strip('"') for w in case.split("|")}, {f["label"] for f in intake.FORMS.values()})
+
     def test_label_and_headings_follow_the_forms(self):
         for k, form in (("add", "add-resource.yml"), ("fix", "fix-entry.yml")):
             y = (ROOT / ".github" / "ISSUE_TEMPLATE" / form).read_text(encoding="utf-8")

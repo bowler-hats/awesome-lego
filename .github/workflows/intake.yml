@@ -7,11 +7,16 @@ concurrency:
   group: intake-${{ github.event.issue.number }}
   cancel-in-progress: false
 jobs:
-  intake:
+  # Two jobs so that the one that can write never runs code of the repository (guard rule G5): `read` runs the script
+  # with no right at all and hands over its two fixed texts, base64-encoded so that no character can shape the output
+  # file; `intake` holds issues: write, checks the label against the two of the forms and only calls gh.
+  read:
     runs-on: ubuntu-latest
     timeout-minutes: 5   # a few seconds
-    permissions:
-      issues: write   # the label and one comment; nothing else
+    permissions: {}
+    outputs:
+      label: ${{ steps.intake.outputs.label }}
+      comment: ${{ steps.intake.outputs.comment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,17 +25,42 @@ jobs:
         with:
           python-version: "3.15"   # build.py, which intake.py imports, runs on the latest release only
       # the script of main reads the event from its file; the text of the issue never enters a command
-      - run: python3 scripts/intake.py "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/intake"
+      - id: intake
+        run: |
+          d="$RUNNER_TEMP/intake"
+          python3 scripts/intake.py "$GITHUB_EVENT_PATH" "$d"
+          b64() { if [ -s "$1" ]; then base64 -w0 < "$1"; fi; }
+          l=$(b64 "$d/label.txt"); c=$(b64 "$d/comment.md")   # assigned first: bash -e stops on a failed base64
+          { echo "label=$l"; echo "comment=$c"; } >> "$GITHUB_OUTPUT"
+  intake:
+    needs: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5   # a few seconds
+    permissions:
+      issues: write   # the label and one comment; nothing else
+    steps:
       - name: Label
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           N: ${{ github.event.issue.number }}
-        run: if [ -s "$RUNNER_TEMP/intake/label.txt" ]; then gh issue edit "$N" --add-label "$(cat "$RUNNER_TEMP/intake/label.txt")"; fi
+          LABEL_B64: ${{ needs.read.outputs.label }}
+        run: |
+          label=$(printf %s "$LABEL_B64" | base64 -d)
+          case "$label" in
+            "") ;;
+            "new resource"|correction) gh issue edit "$N" --add-label "$label" ;;
+            *) echo "::error::unexpected label"; exit 1 ;;
+          esac
       - name: Answer
         if: ${{ !cancelled() }}   # posted even when the label could not be set
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           N: ${{ github.event.issue.number }}
-        run: if [ -s "$RUNNER_TEMP/intake/comment.md" ]; then gh issue comment "$N" --body-file "$RUNNER_TEMP/intake/comment.md"; fi
+          COMMENT_B64: ${{ needs.read.outputs.comment }}
+        run: |
+          if [ -n "$COMMENT_B64" ]; then
+            printf %s "$COMMENT_B64" | base64 -d > "$RUNNER_TEMP/comment.md"
+            gh issue comment "$N" --body-file "$RUNNER_TEMP/comment.md"
+          fi
