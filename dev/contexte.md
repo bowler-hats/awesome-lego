@@ -85,7 +85,7 @@ Annuaire public du monde de la brique, né d'une mesure du 23/11/2026 faite pour
 - Un renommage de section se reporte dans le `<title>` et la description de la page (#27).
 - Tout bloc de données affiché se vérifie par script sur toutes les fiches ; `check_site.py` se lance aussi avec `--dejavu` ; toute page livrée passe aussi `controle-rendu.py` de `document-versionne` (plafond de longueur de ligne).
 - Un `<details>` réécrit par `innerHTML` perd la cible d'un clic : écouter en phase de capture (v4.3, panneau de filtres).
-- Renovate `config:recommended` ignore `**/tests/**` : `ignorePaths` redéfini (f88cf66).
+- Renovate : le préréglage commun suit aussi les dossiers de tests (`ignorePaths` posé là depuis le 24/12) ; ne pas le redéfinir ici.
 - Deux conversations peuvent pousser sur la même branche : lire le retour de `git push` ; un refus se reprend par `git rebase origin/<branche>` sur ses propres commits, jamais par une poussée forcée.
 
 ## Accès de la session (vérifiés du 24 au 26/11)
