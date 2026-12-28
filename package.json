@@ -8,7 +8,7 @@
     "@fontsource/press-start-2p": "5.3.1",
     "awesome-lint": "2.3.0",
     "axe-core": "4.14.1",
-    "minisearch": "7.2.0",
+    "minisearch": "7.3.0",
     "terser": "5.51.4"
   },
   "overrides": {
