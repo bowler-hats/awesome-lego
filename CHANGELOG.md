@@ -4,6 +4,9 @@ One short entry per version; the details are in its pull request and its commits
 
 # v4.x — The directory for builders of every age: children, their parents and teachers, as well as adults; an about page says how it is made and how to take part.
 
+## v4.15.4 (2026-12-29)
+The website serves MiniSearch 7.3.0 and fonts rebuilt by Fontsource 6, with the same shapes and widths. The check tools follow their weekly updates.
+
 ## v4.15.3 (2026-12-26)
 Bricks Factory (Vedène): the address of its news feed, gone since its website was redone, is removed from the data. Its page, texts and rank stay the same.
 
