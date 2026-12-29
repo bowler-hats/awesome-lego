@@ -12,7 +12,7 @@ jobs:
   # The organization's common check (gitleaks on the whole history, actionlint, zizmor without ignores), at a pinned
   # commit of bowler-hats/.github that Renovate advances; its tools and settings are read from that commit, never from here.
   common:
-    uses: bowler-hats/.github/.github/workflows/common-check.yml@ea94eec44ea2c02b9211058beae9e82b0d0112c4 # v0.12.3
+    uses: bowler-hats/.github/.github/workflows/common-check.yml@052bf33dbde04dc8da6c4c0746bfc80eacb187d6 # v1.3.3
     permissions:
       contents: read
   # This repository's own checks, the number of a pull request included.

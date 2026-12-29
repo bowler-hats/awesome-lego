@@ -112,7 +112,7 @@ How, task by task:
 - A pull request whose website is the same as `main`'s (scripts, tests, notes, workflows) gets no preview: the comment says so (`unchanged`, an output of the build read as numbers only); a failed run says so too. A change of the preview tooling itself shows on the previews of the other open pull requests. The comment is written by the runs of the pull request only: after `main` moves, it may say "no preview" while one exists, or the reverse, until the pull request is updated.
 - Versions to compare: a line `Preview-compare: <what to look at>` among the trailers of a commit message (its last paragraph, with `Co-Authored-By`) marks that commit; `Preview-compare: <commit> <what to look at>` marks an earlier one by a prefix of 7 characters or more that names one commit only, since pushed commits are never rewritten; a later line replaces an earlier one. A note on a commit whose website is the same as the one before goes to the version kept; on a commit that changes nothing on the website, a warning in the run.
 - Each preview, at `preview/<number>/`, carries a banner with the number its merge gives, a red-tinted sticky header with a red band, a tab title that starts with "Preview #<number>" and `noindex`; a failed build gets an error page.
-- Then starts **Pages** and keeps one comment on the pull request with the address (written by main's scripts: nothing of the pull request runs there). A closed request is no longer listed, so it loses its preview at the next run.
+- Then starts **Pages** and keeps one comment on the pull request with the address (the address read as text from `scripts/build.py` at the pull request's base commit, without checkout: no file of the repository runs there). A closed request is no longer listed, so it loses its preview at the next run.
 - A preview is served by the same website: anyone can open it, and it shares the browser storage of the published pages (theme, language, new tab).
 
 ### Links
@@ -165,7 +165,7 @@ How, task by task:
 - Writes the fragment `.changes/unreleased/review-YYYY-MM.yaml` (kind `minor`) from the draft of `scripts/changelog.py` and opens **Monthly review YYYY-MM**; `scripts/pret.sh` gives the number before the merge.
 
 ### Intake
-- `scripts/intake.py` reads the event from its file and writes the label and the acknowledgement, both fixed texts: nothing of the issue reaches a command or the comment; the job can only label and comment (`issues: write`).
+- `scripts/intake.py` reads the event from its file and writes the label and the acknowledgement, both fixed texts: nothing of the issue reaches a command or the comment. It runs in the job `read`, which has no right; the job `intake` receives the two texts (base64), accepts only the two labels of the forms, and can only label and comment (`issues: write`), without running any code of the repository.
 - The label of a form is not always set (#65 came without it): the title (`Add:`, `Fix:`) with the headings of the form is enough; an issue edited later is not read again.
 
 ### Check

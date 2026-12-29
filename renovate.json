@@ -6,15 +6,6 @@
   "constraints": {
     "npm": "^11.10.0"
   },
-  "ignorePaths": [
-    "**/node_modules/**",
-    "**/bower_components/**",
-    "**/vendor/**",
-    "**/examples/**",
-    "**/__tests__/**",
-    "**/test/**",
-    "**/__fixtures__/**"
-  ],
   "packageRules": [
     {
       "description": "GitHub Actions: one group of their own; a moved tag (a digest update of a full version tag) and the organization's shared workflows stay in the preset's own groups.",
