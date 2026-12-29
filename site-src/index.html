@@ -56,9 +56,10 @@ try{if('{{LANG}}'==='en'){const l=localStorage.getItem('lang');if(l==='fr'||(!l&
 <noscript><p><span data-t="nojs"></span> <a href="{{HOME}}index.md" type="text/markdown" data-t="as_text"></a> · <a href="{{ROOT}}data.json" type="application/json" data-t="as_json"></a></p></noscript>
 </div>
 </div>
-<div id="view-obs" hidden><h1 class="vh" data-t="nav_obs"></h1>
+<div id="view-obs" hidden>
+<section class="hero"><div><h1 data-t="nav_obs"></h1><p data-t="obs_lead"></p></div><div class="kpis" id="obs-k"></div></section>
 <h2 data-t="part_out"></h2>
-<div class="insights"><section class="panel wide" id="v-passion"></section><section class="panel wide" id="v-makers"></section></div>
+<div class="insights"><section class="panel" id="v-passion"></section><section class="panel" id="v-makers"></section></div>
 <h2 data-t="part_in"></h2>
 <div class="insights"><section class="panel" id="v-pulse"></section><section class="panel" id="v-brands"></section></div>
 </div>

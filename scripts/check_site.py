@@ -484,8 +484,71 @@ def main():
                 out.append(("list in parts", "#langbtn in brand mode", "the change of language keeps no place"))
             elif top is None or abs(top - at["dy"]) > 4:
                 out.append(("list in parts", "#langbtn in brand mode", f"after the change of language, #{at['id']} (block \"more\") moved from {at['dy']} to {top} px"))
-        record(where, out + [("script error", "", e[:160]) for e in errs])
         c.close()
+        record(where, out + [("script error", "", e[:160]) for e in errs])
+
+    def reviewed(b, lang, root):
+        # the defects corrected with the review of the Observatory (AL-86, AL-46, AL-103, AL-104)
+        locale, errs, out = "fr-FR" if lang == "fr" else "en-GB", [], []
+        c = b.new_context(viewport={"width": 1280, "height": 844}, locale=locale)
+        pg = c.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(base + root + "#view=table")
+        pg.wait_for_selector(".dt tbody td", state="attached")
+        shown = pg.evaluate("[...new Set([...document.querySelectorAll('.dt th,.dt td')].map(e=>getComputedStyle(e).display))].filter(d=>d!=='table-cell'&&d!=='none')")
+        if shown:
+            out.append(("table", ".dt", f"cells drawn as {', '.join(shown)}, out of line with their row"))
+        if lang == "en":  # the heading of a section sticks under the header of the about page: the paragraph read stays in place
+            pg.goto(base + "about/")
+            row = "document.querySelector('#method .way').getBoundingClientRect().top"  # in view once the page is scrolled by 600 px
+            pg.evaluate("scrollTo({top:600,behavior:'instant'})")
+            pg.wait_for_timeout(200)
+            was = pg.evaluate(row)
+            pg.evaluate("document.getElementById('langbtn').click()")  # a click of Playwright scrolls the page first
+            pg.wait_for_url("**/fr/about/")
+            pg.wait_for_timeout(500)
+            now = pg.evaluate(row)
+            if abs(now - was) > 4:
+                out.append(("about", "#langbtn", f"after the change of language, the way of an entry moved from {round(was)} to {round(now)} px"))
+        c.close()
+        c = b.new_context(viewport={"width": 320, "height": 844}, locale=locale, is_mobile=True, has_touch=True)
+        pg = c.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+
+        def tap(point, dy=0):
+            """Opens the Observatory, touches the point (dy px above its centre) and gives the address then."""
+            pg.goto("about:blank")
+            pg.goto(base + root + "#observatory")
+            pg.wait_for_selector(".pulse circle", state="attached")
+            pg.evaluate("s=>document.querySelector(s).scrollIntoView({block:'center'})", point)
+            pg.wait_for_timeout(200)
+            r = pg.locator(point).first.bounding_box()
+            pg.touchscreen.tap(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2 - dy)
+            pg.wait_for_timeout(400)
+            return pg.evaluate("location.hash")
+        ring, other = ".pulse circle[data-go]", ".passion circle[data-tip]:not([data-c])"
+        want = "#entry="
+        if not (got := tap(ring, 15)).startswith(want):
+            out.append(("observatory", ring, f"a touch 15 px from a ring gives {got or 'no address'}, not its entry"))
+        if (got := tap(other)) != "#observatory":
+            out.append(("observatory", other, f"a touch on a country without entry opens {got or 'the directory'}"))
+        name = ".passion text[data-c]"  # a name on the chart opens its own country, not the one whose point is nearest
+        tap(ring)
+        for cc in pg.evaluate("s=>[...document.querySelectorAll(s)].map(e=>e.dataset.c)", name) or ["none"]:
+            if cc == "none" or f"country={cc}" not in (got := tap(f"{name[:-1]}='{cc}']")):
+                out.append(("observatory", name, f"a touch on the name of {cc} gives {'nothing, no name leads to its country' if cc == 'none' else got or 'no address'}"))
+        tap(other)
+        lost = pg.evaluate("""()=>{const p=document.getElementById('v-brands').getBoundingClientRect(),o=[];for(const e of document.querySelectorAll('#v-brands .h,#v-brands .rn,#v-brands .c')){const r=e.getBoundingClientRect();
+          if(!r.width)continue;if(r.right>p.right||r.left<p.left)o.push(e.textContent+' out of its panel');if(e.matches('.h'))for(const w of e.textContent.matchAll(/[^\\s-]+/g)){const g=document.createRange();g.setStart(e.firstChild,w.index);g.setEnd(e.firstChild,w.index+w[0].length);if(e.scrollWidth>e.clientWidth||g.getClientRects().length>1)o.push(w[0]+' cut')}}return o}""")
+        if lost:
+            out.append(("observatory", "#v-brands", ", ".join(lost[:4])))
+        for to in pg.evaluate("[...document.querySelectorAll('#obs-k [data-to]')].map(e=>e.dataset.to)") or ["none"]:
+            tap(f"#obs-k [data-to={to}]") if to != "none" else ""
+            top = pg.evaluate("i=>{const e=document.getElementById(i);return e&&e.contains(document.activeElement)?Math.round(e.getBoundingClientRect().top-document.querySelector('header.top').offsetHeight):null}", to)
+            if top is None or not -1 <= top <= 40:
+                out.append(("observatory", f"#obs-k [data-to={to}]", f"the figure leads to its panel at {top} px under the header, focus included"))
+        c.close()
+        record(f"{lang} corrected defects", out + [("script error", "", e[:160]) for e in errs])
 
     tokens = itertools.count(1)
     WAIT = "wait for the second data block"
@@ -748,6 +811,7 @@ def main():
     total, lastname = len(rows), rows[-1]["name"]
     mid = next(r["id"] for r in rows if r["cat"] == cats[len(cats) // 2])  # beyond the first cards, with categories below it
     jobs += [(parts, lang, root, rows[-1]["id"], mid) for lang, root in langs if not a.wait_only]
+    jobs += [(reviewed, lang, root) for lang, root in langs if not (a.wait_only or a.data_only)]
     todo = queue.Queue()
     for j in jobs:
         todo.put(j)

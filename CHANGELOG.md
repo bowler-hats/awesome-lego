@@ -4,6 +4,9 @@ One short entry per version; the details are in its pull request and its commits
 
 # v4.x — The directory for builders of every age: children, their parents and teachers, as well as adults; an about page says how it is made and how to take part.
 
+## v4.16.0 (2026-12-29)
+The Observatory opens with what it shows, its chart of the last signs of life leaves out the categories it does not measure, and its table of brands fits every screen without a cut heading. The table of the directory lines its categories up again, and the About page keeps the place when the language changes.
+
 ## v4.15.4 (2026-12-29)
 The website serves MiniSearch 7.3.0 and fonts rebuilt by Fontsource 6, with the same shapes and widths. The check tools follow their weekly updates.
 
