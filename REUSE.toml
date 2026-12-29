@@ -9,7 +9,7 @@ SPDX-FileCopyrightText = "2026 actarus314 and the contributors of Awesome LEGO"
 SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
 
 [[annotations]]
-path = ["scripts/**", "site-src/index.html", "site-src/app.js", "site-src/style.css", "site-src/vault.html", "site-src/about.html", "site-src/about.css", "site-src/header.html", "site-src/header.js", "site-src/footer.html", "site-src/404.html", "tests/**", ".github/workflows/**", ".github/actionlint.yaml", "package.json", "package-lock.json", ".npmrc", "renovate.json", ".editorconfig", ".gitignore", "REUSE.toml", "passation.conf", "dev/outils/**", "fuzz/**", ".clusterfuzzlite/**"]
+path = ["scripts/**", "site-src/index.html", "site-src/app.js", "site-src/style.css", "site-src/vault.html", "site-src/about.html", "site-src/about.css", "site-src/header.html", "site-src/header.js", "site-src/footer.html", "site-src/404.html", "tests/**", ".github/workflows/**", ".github/actionlint.yaml", "package.json", "package-lock.json", ".npmrc", ".claude/settings.json", "renovate.json", ".editorconfig", ".gitignore", "REUSE.toml", "passation.conf", "dev/outils/**", "fuzz/**", ".clusterfuzzlite/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 actarus314 and the contributors of Awesome LEGO"
 SPDX-License-Identifier = "AGPL-3.0-only"

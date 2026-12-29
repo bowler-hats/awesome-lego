@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 node_modules/
 data/metrics.json
+.env
+.env.*
+!.env.example
