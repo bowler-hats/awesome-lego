@@ -16,7 +16,7 @@ Priorités : P0 sécurité ou perte, P1 fausse une décision, P2 fiabilité, P3 
 | `fuzz/`, `.clusterfuzzlite/` | source : cibles, graines et dictionnaires du fuzzing hebdomadaire, construction de ClusterFuzzLite |
 | `.changes/`, `.changie.yaml` | source : fragments des PR (`unreleased/`), une section par version, en-tête du CHANGELOG ; assemblés par changie dans la PR (`scripts/pret.sh`) |
 | `dev/outils/` | source : copies des outils de la skill `outils-versionnement`, remplacées à chaque reprise |
-| `LICENSE`, `LICENSE-CODE.md`, `LICENSES/`, `REUSE.toml`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`, `.gitignore`, `package.json`, `.npmrc`, `renovate.json` | source : licences, règles du dépôt, configuration (`.npmrc` : délai de 3 jours tenu par npm) |
+| `LICENSE`, `LICENSE-CODE.md`, `LICENSES/`, `REUSE.toml`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`, `.gitignore`, `package.json`, `.npmrc`, `.claude/settings.json`, `renovate.json` | source : licences, règles du dépôt, configuration (`.npmrc` : délai de 3 jours tenu par npm ; `.claude/settings.json` : un agent local ne lit pas un `.env` et ne force pas une poussée) |
 
 ## Lots
 
