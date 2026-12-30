@@ -2913,7 +2913,7 @@ date = "2026-12-05"
 [[resource]]
 id = "bricks4all"
 name = "Bricks4All"
-url = "https://bricks4all.com/"
+url = "https://bricks4all.brickowl.com"
 group = "museums-and-exhibitions"
 rank = {FR = 2}
 rank_reason_en = "Miniature worlds in LEGO with a search-and-find game and creation rooms; opened on 18 Apr 2026 according to Sud Ouest, read at one page only."
