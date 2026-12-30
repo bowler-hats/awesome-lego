@@ -10,7 +10,9 @@
 #  2. brings the branch up to date with main by a merge (never a rebase: no forced push); a conflict stops it;
 #  3. writes the number (scripts/changes.py number: changie), the generated files (scripts/build.py) and, when it can,
 #     the README image (scripts/readme_image.py; a stale image only warns), in one commit, and pushes it;
-#  4. marks the pull request ready, waits for every check of its head (Check replays the number);
+#  4. marks the pull request ready, waits for every check of its head (Check replays the number), the organization's
+#     guard included: its judge (`juge`) is not asked on a draft, so it runs again once after the switch to ready; still
+#     red alone, it objects or waits for the owner's signature: the approval link is printed (exit 3);
 #  5. merges it by squash on the tested head, after checking that main has not moved (otherwise back to 2).
 # A pull request whose body starts its sensitive line ("**Sensitive:") merges only with --approved, given once the
 # maintainer's word is in the session's thread; --no-merge stops after 4. Prints what it waited for and how often main
@@ -112,6 +114,7 @@ while :; do
   git push -q origin "HEAD:$ref"
   head=$(git rev-parse HEAD)
   # 4. ready, then every check of the head; after a push or the switch to ready, a Check run started since then
+  asked=false   # the guard's judge rerun, once per head
   if [ "$(pr .draft)" = true ]; then
     why=$(gh pr ready "$n" -R "$repo" 2>&1) || api -X POST "repos/$repo/pulls/$n/ccr/ready_for_review" > /dev/null ||
       { echo "pull request $n not marked ready: $why" >&2; exit 1; }
@@ -123,17 +126,45 @@ while :; do
       sleep 10
     done
   fi
-  # every check completed, and the newest `check` started after the newest `tests`: a run cancelled by the next one (a
-  # push, then the switch to ready, on the same head) still runs its `check`, which fails, before the next run's exists
-  until [ "$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '.check_runs as $r
-    | ([$r[] | select(.name == "check") | .started_at] | max) as $c | ([$r[] | select(.name == "tests") | .started_at] | max) as $t
-    | ([$r[] | select(.status != "completed")] | length) == 0 and ($t == null or ($c != null and $c >= $t))')" = true ]; do
-    [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "checks still running after an hour" >&2; exit 1; }
-    sleep 15
+  while :; do
+    # every check completed, and the newest `check` started after the newest `tests`: a run cancelled by the next one (a
+    # push, then the switch to ready, on the same head) still runs its `check`, which fails, before the next run's exists;
+    # the guard's two jobs are expected too
+    until [ "$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '.check_runs as $r
+      | ([$r[] | select(.name == "check") | .started_at] | max) as $c | ([$r[] | select(.name == "tests") | .started_at] | max) as $t
+      | (["garde", "juge"] - [$r[].name] | length) == 0 and ([$r[] | select(.status != "completed")] | length) == 0 and ($t == null or ($c != null and $c >= $t))')" = true ]; do
+      [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "checks still running after an hour" >&2; exit 1; }
+      sleep 15
+    done
+    # the newest run of each check counts (a run cancelled by the next one does not)
+    bad=$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '[.check_runs | group_by(.name)[] | max_by(.started_at)
+      | select(.conclusion | IN("success", "skipped", "neutral") | not) | .name] | join(", ")')
+    { [ "$bad" = juge ] && ! $asked; } || break
+    job=$(api "repos/$repo/commits/$head/check-runs?check_name=juge&per_page=100" --jq '[.check_runs[].id] | max')
+    # the judge says so itself when it was not asked because the pull request was a draft (an earlier run of this script
+    # may have marked it ready)
+    unasked=$(api "repos/$repo/check-runs/$job/annotations?per_page=50" --jq 'any(.[]; .title == "garde juge" and ((.message // "") | test("^(judged|sensitive) draft: not asked yet")))')
+    [ "$unasked" = true ] || break
+    asked=true
+    until why=$(api -X POST "repos/$repo/actions/jobs/$job/rerun" 2>&1); do
+      # GitHub refuses while another job of the same run still runs
+      [[ "$why" == *"already running"* ]] || { echo "the guard's judge not started again: $why" >&2; exit 1; }
+      [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "the guard's judge could not start again on $head" >&2; exit 1; }
+      sleep 15
+    done
+    echo "the guard's judge runs again, now that the pull request is ready"
+    # a failed or empty reading is not a new run: wait for another number
+    until new=$(api "repos/$repo/commits/$head/check-runs?check_name=juge&per_page=100" --jq '[.check_runs[].id] | max') &&
+      [[ "$new" =~ ^[0-9]+$ && "$new" != "$job" ]]; do
+      [ $(( SECONDS - t0 )) -lt 3600 ] || { echo "the guard's judge did not start again on $head" >&2; exit 1; }
+      sleep 5
+    done
   done
-  # the newest run of each check counts (a run cancelled by the next one does not)
-  bad=$(api "repos/$repo/commits/$head/check-runs?per_page=100" --jq '[.check_runs | group_by(.name)[] | max_by(.started_at)
-    | select(.conclusion | IN("success", "skipped", "neutral") | not) | .name] | join(", ")')
+  if [ "$bad" = juge ]; then
+    page=$(api repos/bowler-hats/.github/contents/garde/approvers.json --jq '.content | gsub("\\s"; "") | @base64d | fromjson | .page') || page=""
+    echo "the guard's judge is red on $head: its summary says why; when it asks for the owner's signature, the approval link: $page#v=1&repo=$repo&rid=$(api "repos/$repo" --jq .id)&pr=$n&sha=$head" >&2
+    exit 3
+  fi
   [ -z "$bad" ] || { echo "red on $head: $bad" >&2; exit 1; }
   $merge || { echo "green and ready, not merged (--no-merge)"; break; }
   # 5. main still where the number was written, then the merge on the tested head
