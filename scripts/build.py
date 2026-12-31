@@ -412,7 +412,7 @@ def readme(cats, lang, kind="readme", web=None):
         head = [f"**[{T['site'][lang]}]({here})** · [{M['web_other']}]({PAGES + MD_PATH[other]}) · [{T['feed'][lang]}]({here}feed.xml)", "",
                 M["web_about"].format(v=web["version"], date=in_letters(web["built"], lang), site=here, readme=GITHUB + "README.md", json=PAGES + "data.json", lic=LICENSE_URL)]
     else:
-        head = [f"**[{T['site'][lang]}]({PAGES})** · [{T['site_fr'][lang]}]({PAGES}fr/) · [{T['feed'][lang]}]({PAGES}feed.xml)", "",
+        head = [f"**[{T['site'][lang]}]({PAGES})** · [{T['site_fr'][lang]}]({PAGES}fr/) · [{T['feed'][lang]}]({PAGES}feed.xml)" + (f" · [Versions]({REPO_URL}/releases)" if kind == "readme" else ""), "",
                 *([f'<p align="center"><a href="{PAGES}"><picture><source media="(prefers-color-scheme: dark)" srcset="media/site-preview-dark.png"><img src="media/site-preview.png" width="880" alt="The website: Where to start, one card per need with its best resources, beside the map of the brick world, one stud per resource by category"></picture></a></p>', ""] if kind == "readme" else []),
                 MORE[kind][lang]]
     out = [f"# {BADGES if kind == 'readme' else ''}{title}{badge}", "", *logo, f"> {T['tagline'][lang]}", "", *head, "", f"## {T['contents'][lang]}", ""]

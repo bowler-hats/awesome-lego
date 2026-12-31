@@ -4,7 +4,7 @@
 
 > Interlocking plastic construction bricks, from the official LEGO system to compatible brands.
 
-**[Explore the website: every resource, with search, filters and a map](https://3001.club/)** · [French version of the website](https://3001.club/fr/) · [Feed of new resources (RSS)](https://3001.club/feed.xml)
+**[Explore the website: every resource, with search, filters and a map](https://3001.club/)** · [French version of the website](https://3001.club/fr/) · [Feed of new resources (RSS)](https://3001.club/feed.xml) · [Versions](https://github.com/bowler-hats/awesome-lego/releases)
 
 <p align="center"><a href="https://3001.club/"><picture><source media="(prefers-color-scheme: dark)" srcset="media/site-preview-dark.png"><img src="media/site-preview.png" width="880" alt="The website: Where to start, one card per need with its best resources, beside the map of the brick world, one stud per resource by category"></picture></a></p>
 
