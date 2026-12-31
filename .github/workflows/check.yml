@@ -64,7 +64,7 @@ jobs:
         run: python3 scripts/hygiene.py   # after the build: the weight budgets read site/
       - name: awesome-lint
         run: npx --no-install awesome-lint README.md
-  # Before/after of what is displayed: it informs and holds nothing, so check does not wait for it.
+  # Before/after of what is displayed: its answer blocks nothing, so check does not wait for it (scripts/pret.sh waits for it to end).
   before-after:
     if: github.event_name == 'pull_request'
     uses: bowler-hats/.github/.github/workflows/before-after.yml@c7a56b4376c2f53078f4b706490d6afee78358e9 # v1.12.0
