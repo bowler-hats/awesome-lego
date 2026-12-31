@@ -88,7 +88,7 @@ def load():
         where = path.name
         if c.get("id") != path.stem:
             errors.append(f"{where}: category.id must be '{path.stem}'")
-        for x in [c, *c.get("groups", [])]:  # app.js writes these ids into the page as they are
+        for x in [c, *c.get("groups", [])]:  # app.js writes the id of a category into the page as it is
             if not ID.fullmatch(str(x.get("id", ""))):
                 errors.append(f"{where}: bad category or group id '{x.get('id')}'")
         for k in ("name_en", "name_fr"):
@@ -338,7 +338,7 @@ def metrics():
 
 
 def whole(n):
-    """A whole number, zero or more: app.js writes the figures into the page as they are."""
+    """A whole number, zero or more: app.js writes the stars and the number of communities into the page as they are."""
     return type(n) is int and n >= 0
 
 

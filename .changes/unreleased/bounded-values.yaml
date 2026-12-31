@@ -1,3 +1,3 @@
 kind: none
-body: 'Build: the ids of categories and groups, the icon of a need, GitHub stars, and the figures of the fan communities are checked before they go into the pages, which write them as they are; a malformed one stops the build.'
+body: 'Build: a malformed category or group id, icon of a need, number of GitHub stars or figure of the fan communities now stops the build, since the pages write most of these values as they are.'
 time: 2026-12-31T17:35:03Z

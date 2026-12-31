@@ -103,7 +103,7 @@ class Validation(unittest.TestCase):
 
 
 class WrittenAsTheyAre(unittest.TestCase):
-    """The ids and figures app.js puts into the page without escaping them: HTML in one of them fails the build."""
+    """Ids and figures, most of them put into the page by app.js without escaping: HTML in one of them fails the build."""
     HTML = 'x"><b>'
 
     def with_data(self, call, **files):
@@ -130,6 +130,10 @@ class WrittenAsTheyAre(unittest.TestCase):
             errors = load_with("places.toml", lambda t, old=old: t.replace(old, f"id = '{self.HTML}'", 1))
             self.assertTrue(any("bad category or group id" in e for e in errors), old)
 
+    def test_resource_id(self):
+        errors = load_with("places.toml", lambda t: re.sub(r'(\[\[resource\]\]\nid = )"[^"]+"', lambda m: m[1] + f"'{self.HTML}'", t, count=1))
+        self.assertTrue(any(e.endswith("bad id") for e in errors), errors[:3])
+
     def test_icon_of_a_need(self):
         cats, _ = load_quiet(lambda t: t)
         ids = {r["id"] for c in cats for r in c["resources"]}
@@ -138,7 +142,7 @@ class WrittenAsTheyAre(unittest.TestCase):
                 "journeys.toml": lambda t: t.replace('icon = "children"', f"icon = '{self.HTML}'", 1)}))
 
     def test_stars(self):
-        for v, ok in ((12, True), (0, True), (self.HTML, False), (True, False), (-1, False), (None, False)):
+        for v, ok in ((12, True), (0, True), (self.HTML, False), (True, False), (-1, False), (1.5, False), (None, False)):
             said = self.with_data(build.metrics, **{"metrics.json": lambda _, v=v: json.dumps({"a": {"stars": v}, "b": {}})})
             self.assertEqual(said == "", ok, (v, said))
 
