@@ -12,8 +12,9 @@
 # (.claude/settings.local.json du projet, puis settings.json de la configuration), sinon <configuration>/projects/<nom>/memory/,
 # <configuration> valant CLAUDE_CONFIG_DIR ou ~/.claude, <nom> le chemin absolu du dossier de lancement, chaque caractère hors
 # [A-Za-z0-9] changé en « - » (coupé à 200 caractères, suivi d'une empreinte, au-delà) ; l'index MEMORY.md n'est chargé que
-# sur ses 200 premières lignes. Hors de la machine de Claude Code, rien à lire : le script le dit et rend 0.
-# Code 0 : rien à reprendre, ou aucune mémoire (dit en toutes lettres). Code 1 : index ou lien à reprendre. Code 2 : usage.
+# sur ses 200 premières lignes. Hors de la machine de Claude Code, rien à lire : le script le dit et rend 2.
+# Code 0 : rien à reprendre. Code 1 : index ou lien à reprendre. Code 2 : usage, ou aucune mémoire à lire ici (ligne
+# « ! non joué ici : … », jamais un vert).
 # Un chemin introuvable est signalé (« ! ») sans échec : une mémoire peut citer un chemin retiré pour le dire retiré.
 set -u
 DEPOT=""; MEMOIRE=""; DEPUIS=""
@@ -69,16 +70,16 @@ if d:
 else:
     projets = os.path.join(config, "projects")
     if not os.path.isdir(projets):
-        print(f"· pas de mémoire de Claude Code sur cette machine ({projets} absent) : rien à contrôler ; le tamis se fait dans Claude Code")
-        sys.exit(0)
+        print(f"! non joué ici : tamis des mémoires, pas de mémoire de Claude Code sur cette machine ({projets} absent)")
+        sys.exit(2)
     vus = []
     for forme in dict.fromkeys(unicodedata.normalize(f, depot) for f in ("NFC", "NFD")):   # accents : deux écritures possibles
         vus += dossiers(projets, forme)
     vus = [x for x in dict.fromkeys(vus) if os.path.isdir(os.path.join(x, "memory"))]
     if not vus:
-        print(f"· aucune mémoire de Claude Code pour {depot} (aucun dossier memory/ à son nom dans {projets}) : rien à contrôler"
-              " ; --memoire DOSSIER si Claude Code a été lancé ailleurs qu'à la racine")
-        sys.exit(0)
+        print(f"! non joué ici : tamis des mémoires, aucune mémoire de Claude Code pour {depot} (aucun dossier memory/ à son nom dans"
+              f" {projets}) ; --memoire DOSSIER si Claude Code a été lancé ailleurs qu'à la racine")
+        sys.exit(2)
     d, source = os.path.join(vus[0], "memory"), "dossier du projet"
 
 memoires = sorted(f for f in os.listdir(d) if f.endswith(".md") and f != "MEMORY.md" and os.path.isfile(os.path.join(d, f)))
@@ -87,8 +88,10 @@ print(f"· mémoire lue : {d}")
 if not os.path.isfile(index_p):
     if memoires:
         print(f"✗ {len(memoires)} mémoire(s) sans index MEMORY.md : aucune n'est rappelée"); sys.exit(1)
-    print("· dossier de mémoire vide : rien à contrôler"); sys.exit(0)
+    print(f"! non joué ici : tamis des mémoires, dossier de mémoire vide ({d})"); sys.exit(2)
 index = open(index_p, encoding="utf-8").read()
+if not memoires and not index.strip():
+    print(f"! non joué ici : tamis des mémoires, dossier de mémoire vide ({d})"); sys.exit(2)
 textes = {f: open(os.path.join(d, f), encoding="utf-8", errors="replace").read() for f in memoires}
 bas = {f.lower() for f in memoires}         # macOS : un nom de fichier se retrouve sans tenir compte de la casse
 ko, signal = [], []
