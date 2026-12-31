@@ -42,7 +42,7 @@ def build():
         f.write_text(f.read_text(encoding="utf-8").replace(f">v{version}<", ">v0.0.0<"), encoding="utf-8")
 
 
-SMALL = "<style>p{font:11px/1.25 sans-serif;margin:0 0 4px}</style>"   # the shared tool cuts the pictures of a page taller than 250000 pixels
+SMALL = "<style>p{font:11px/1.25 sans-serif;margin:0 0 4px;overflow-wrap:anywhere}</style>"   # the shared tool cuts the pictures of a page taller than 250000 pixels
 
 
 def texts():

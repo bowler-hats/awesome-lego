@@ -6,8 +6,12 @@ const english = async (page) => { await Promise.all([page.waitForURL((url) => !u
 // What is folded is opened: it is seen, and its hidden places no longer vary from one reading to the next.
 const unfold = (selector) => (page) => page.evaluate((s) => { for (const el of document.querySelectorAll(s)) el.open = true; }, selector);
 const criteria = unfold('details.crit');
-// The message of welcome goes away on its own: photographed at any other moment, it would look like a change.
-const welcomed = (page) => page.waitForFunction(() => !document.querySelector('.toast.show'));
+// The message of welcome goes away on its own: photographed at any other moment, it would look like a change. Gone, it waits
+// just under the screen, in the middle of a whole page: it is put back in the flow, under everything else.
+const welcomed = async (page) => {
+  await page.waitForFunction(() => !document.querySelector('.toast.show'));
+  await page.evaluate(() => { const toast = document.querySelector('.toast'); if (toast) Object.assign(toast.style, { position: 'static', transform: 'none', width: 'max-content', margin: '0 auto 24px' }); });
+};
 // The banner of a brand and its entries, all unfolded. The page draws its list in several goes: each look opens what has come
 // since, until every card is there and holds its strengths, weaknesses and sources.
 const brand = (page) => page.waitForFunction(() => {
