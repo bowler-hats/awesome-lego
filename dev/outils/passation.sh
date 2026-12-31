@@ -1,7 +1,7 @@
 #!/bin/bash
 # Clôture d'un lot et passation à une nouvelle conversation — générique, piloté par passation.conf
 # à la racine du dépôt (voir l'exemple en fin de fichier).
-# version des outils : 1.17
+# version des outils : 1.20
 #   passation.sh                       : contrôles ; code 0 « prête », 1 « incomplète » (un contrôle échoue), 2 « non jugée en
 #                                        entier » (rien n'échoue, mais une part du registre n'a pas pu être lue) ou usage
 #   passation.sh --suivant LOT[,LOT…]  : à la clôture, chaque lot à lancer ensuite est dans la table des lots du registre
@@ -32,7 +32,8 @@
 #                                        posé par une skill qui diffère de sa référence ; passation.conf facultatif
 #   passation.sh --voisines LOT        : à la reprise, sans échec : index des lignes du registre et de son archive hors du
 #                                        lot qui citent un de ses items, un fichier qu'il possède seul ou un de ses prérequis
-#                                        (une ligne par correspondance, jamais la ligne entière) ; « lire en entier » quand le
+#                                        (une ligne par correspondance, jamais la ligne entière), et la table des lots sans
+#                                        les lots finis, nommés seulement ; « lire en entier » quand le
 #                                        registre tient en une lecture ou n'a pas de table des lots (04/11/2026)
 #   passation.sh --etiquette ÉTIQ      : avant de poser l'étiquette ÉTIQ d'un livrable (appelé par gitw.sh tag, 15/11/2026) :
 #                                        --strict sur le commit courant comme s'il portait ÉTIQ, plus les contrôles de clôture
@@ -1067,7 +1068,7 @@ PREUVE_DEPUIS=${PREUVE_DEPUIS:-1797548400}   # 18/12/2026 00:00 heure de Paris (
                                 #   lignes déjà closes au dernier commit d avant restent exemptées (passation.conf peut la reculer)
 SUITE_DEPUIS=1793977200         # 06/11/2026 16:00 heure de Paris, entrée de la règle : lignes « non joué : » des cahiers suivies
                                 #   à partir de là (les plus anciennes sont l histoire des lots)
-registre(){                     # $1 : etiquette <T> | etudes | voisines <lot> | longueurs | items | suite | savoir | preuves | genres | ligne <ID> | semblable <texte> | fermer lister|ecrire
+registre(){                     # $1 : etiquette <T> | etudes | voisines <lot> | longueurs | items | suite | savoir | preuves | masse <base> | genres | ligne <ID> | semblable <texte> | fermer lister|ecrire
   MODE="$1" CIBLE="${2:-}" CANDIDAT="$CANDIDAT" AV="$AVANCEMENT" AR="$ARCHIVE_AVANCEMENT" CTX="$CONTEXTE" LOTS_DIR="${LOTS%/}" GITCMD="$GIT" \
   PRODS="$PRODUITS" PNL="${PRODUITS_NON_LUS:-}" PGIT="${PRODUITS_GIT:-}" CGIT="${COMPAGNON_GIT:-}" FDEP="${FERMER_DEPUIS:-$PREUVE_DEPUIS}" STRICT="$STRICT" RD="$REGISTRE_DEPUIS" FD="$FAIT_DEPUIS" PD="$PREUVE_DEPUIS" VO="$VOISINES_OCTETS" LM="$LIGNE_MAX" SS="$STATUT_SIGNAL" SM="$STATUT_MAX" SR="${STATUT_REFUS:-}" \
   FS="${FORME_STRICTE:-}" TOLTXT="$TOL_TXT" CD="${CONSTATS_DEPUIS:-0}" SD="$SUITE_DEPUIS" RELD="${ETIQUETTE_REL_DEPUIS:-0}" PREFS="${SUITE_PREFS:-}" SL="$SAVOIR_LIGNES" SC="$SAVOIR_CAR" AC0="${AC0:-}" python3 - <<'PY'
@@ -1250,6 +1251,12 @@ def rendre_passe(e, s, quoi_ok, conseil):
         dire("ok", quoi_ok)
 
 MODE, CIBLE = E("MODE"), E("CIBLE")
+# rangement « clos » d une ligne : celui de classe_statut de la vue d avancement (skill vue-avancement), recopié ici
+# parce qu un projet sans la vue n a pas son script
+CLASSE_CLOS = re.compile(r"(fait|livré|abandonné|fusionné|remplacé|décidé|clos)")
+def close(st):
+    s = st.lower().strip()
+    return bool(CLASSE_CLOS.match(s)) or (s.startswith("tranché") and "en partie" not in s)
 if MODE == "etiquette":                    # étiquette livrée : les lots passés à « fait <étiquette> »
     REV = "HEAD" if CIBLE == E("CANDIDAT") else CIBLE   # --etiquette : l étiquette à poser se lit sur le commit courant
     L = lots_de(lire(AV, REV)) or {}
@@ -1360,12 +1367,6 @@ elif MODE == "longueurs":                  # geste 1 (lot GR, 17/12/2026) : le s
     if not (refus or anciens or longs):
         dire("ok", "%s : statuts des lignes ouvertes de %d caractères au plus" % (AV, sig))
 elif MODE == "items":                      # convention des Items (règle « Convention des Items » de passation, 16/11/2026)
-    # rangement « clos » d une ligne : celui de classe_statut de la vue d avancement (skill vue-avancement), recopié ici
-    # parce qu un projet sans la vue n a pas son script
-    CLASSE_CLOS = re.compile(r"(fait|livré|abandonné|fusionné|remplacé|décidé|clos)")
-    def close(st):
-        s = st.lower().strip()
-        return bool(CLASSE_CLOS.match(s)) or (s.startswith("tranché") and "en partie" not in s)
     def ids_items(t):                      # identifiants cités, lus comme le Plan (préfixe de 2 à 4 lettres : « (X9-1) »,
         # renvoi à un point de veille, n en est pas un), ceux à plusieurs parties lus en entier (préfixe, numéro, numéro)
         multi = [m for m in re.findall(r"(?<![A-Za-z0-9-])(%s)(?![A-Za-z0-9-])" % ID_L, t) if m.count("-") > 1]
@@ -1731,6 +1732,27 @@ elif MODE == "voisines":
     print("Voisines du lot %s dans %s%s : %d ligne(s) hors du lot. Clés : %d item(s), %d fichier(s) du lot seul, %d prérequis%s."
           % (lot, AV, " et " + AR if AR else "", len(trouve), len(items), len(siens), len(prereq),
              " ; non comptés (aussi à un autre lot ouvert, registre, contexte, CLAUDE.md) : " + ", ".join(ecartes) if ecartes else ""))
+    # the lots table without its finished rows: they stay in the backlog, only their names are read at each start
+    ent, finis = False, []
+    for l in av.splitlines():
+        if not l.startswith("|"):
+            if ent:
+                break
+            continue
+        c = cellules(l)
+        nom = c[0]
+        if not ent:
+            if nom.lower() != "lot":
+                continue
+            ent, st = True, col([x.lower() for x in c], "statut")
+            st = len(c) - 1 if st is None else st
+            print("Table des lots, sans les lots finis :")
+        elif nom != lot and len(c) > st and CLOS.match(c[st]):
+            finis.append(nom)
+            continue
+        print(l)
+    if finis:
+        print("Lots finis, non affichés (grep -m1 -F '| <lot> |' sur le registre au besoin) : " + ", ".join(finis))
     print("Index seulement : ouvrir une ligne au besoin (grep -m1 '^| <ID> ' sur le fichier).")
     for lieu, x, ligne, r in trouve:
         debut = " ".join(ligne.split())
@@ -1797,6 +1819,31 @@ if MODE == "preuves":                      # geste 2 : une ligne close depuis PR
              % (len(sans), quand, " ".join(sans[:15]), " (+%d)" % (len(sans) - 15) if len(sans) > 15 else ""))
     else:
         dire("ok", "lignes closes depuis le %s : %d, toutes avec leur preuve (statut ou commit qui les ferme)" % (quand, len(a_voir) - len(attente)))
+elif MODE == "masse":                      # mass closing (31/12/2026): lines open at CIBLE (merge-base with origin/main) and closed
+    # here. On 30/12/2026, 41 closings out of 338 did not hold, ten of them losing a request: only a reading of the original
+    # request found them. Lines closed by a delivered pull request of PRODUITS (form written by --fermer) are not counted.
+    SEUIL = 5
+    livre = re.compile(r"fait \S+ : (?:%s)[#@]" % "|".join(map(re.escape, E("PRODS").split()))) if E("PRODS").split() else None
+    ici, archive = lignes_de(lire(AV)), lignes_de(lire(AR))
+    closes = []
+    for i, d in lignes_de(lire(AV, CIBLE)).items():
+        if close(d["statut"]):
+            continue
+        st = (ici.get(i) or archive.get(i) or {"statut": ""})["statut"]
+        if (close(st) if i in ici else i in archive) and not (livre and livre.match(st)):   # archived: closed, whatever its word
+            closes.append(i)
+    if len(closes) >= SEUIL:
+        c, msgs = git("log", "--format=%B", "%s..HEAD" % CIBLE)
+        relues = sum(int(n) for n in re.findall(r"clôtures Opus — (\d+) lignes?\b", msgs))
+        if relues >= len(closes):
+            dire("ok", "clôture en masse : %d lignes closes sur cette branche, déclarées relues à leur demande d'origine" % len(closes))
+        else:
+            dire("ko" if E("STRICT") == "1" else "signal",
+                 "clôture en masse : %d lignes closes sur cette branche (%s%s), %d relues. Un relecteur neuf (Opus) remonte, pour chacune, "
+                 "à la demande d'origine (passation.sh --ligne ID, git log -S ID, dossiers du sujet), jamais à son résumé, et dit si la raison "
+                 "de clôture y répond : demande perdue, décision citée qui parle d'autre chose, « fusionné » vers une ligne qui ne la "
+                 "porte pas, « fait » en partie. Corriger, puis écrire dans la ligne Relecture: d'un commit de la branche : clôtures Opus — %d lignes"
+                 % (len(closes), ", ".join(closes[:6]), "…" if len(closes) > 6 else "", relues, len(closes)))
 elif MODE == "genres":                     # geste 5 (décision de l'auteur des outils du 17/12/2026) : colonne « Genre » facultative, lue par son nom
     GENRES = ("tâche", "décision", "attente", "plus tard")
     fautes, n, place = [], 0, []
@@ -3028,6 +3075,12 @@ if [ -n "$CONTEXTE" ] && [ -f "$CONTEXTE" ]; then
   S=$(registre savoir) || echec "contrôle de la section « Savoir » en erreur (python3)"; rendre "$S"
 fi
 # ---------- contrôles armés (15/11/2026 ; fiches : gardes/ du dépôt des sources des skills) ----------
+# conception jugée sans la consigne fixe (31/12/2026) : une ligne « Conception: » récente dont l issue suppose un
+# jugement porte l empreinte que rend consigne.py ; depuis le 02/01/2027, signalé pendant sept jours, jamais bloquant (une histoire ne se réécrit pas) ; « inchangée » : jugée dans une demande d avant, rien à redire
+SANS_CONSIGNE=$($GIT log --since="7 days ago" --format='%x1e%h %ct%n%B' HEAD 2>/dev/null | LC_ALL=C awk -v depuis="${CONSIGNE_DEPUIS:-1798844400}" 'BEGIN { RS = "\036" } {
+  n = split($0, l, "\n"); split(l[1], c, " "); if (c[2] < depuis) next;
+  for (i = 2; i <= n; i++) if (l[i] ~ /^(- )?(\*\*)?Conception(\*\*)? ?:(\*\*)? *`?([Tt]el quel|[Cc]hangée|[Rr]efaite)/ && l[i] !~ /consigne `?[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/) { printf "%s ", c[1]; break } }')
+[ -z "$SANS_CONSIGNE" ] || echo "! conception jugée sans empreinte de consigne : $SANS_CONSIGNE(ligne « Conception: » de ces commits ; la prochaine fois, assembler la consigne par consigne.py de passation, jamais à la main)"
 # aucun identifiant du registre ni de son archive ne disparaît (bloquant ; une ligne close descend à l'archive, une ligne
 # fusionnée garde son identifiant) : tout identifiant que l'histoire commune avec origin/main a porté est encore là ; un
 # identifiant ajouté puis retiré sur la seule branche courante est signalé (renuméroté avant la fusion, ou perdu)
@@ -3043,6 +3096,8 @@ if [ -n "$AVANCEMENT" ] && [ -f "$AVANCEMENT" ]; then
     else ok "aucun identifiant du registre disparu ($(printf '%s\n' "$VUS" | grep -c .) dans son histoire)"; fi
     [ -z "$RETIRES" ] || echo "! identifiants ajoutés puis retirés sur cette branche : $RETIRES(renumérotés avant la fusion, ou perdus)"
   else nonjuge "disparition des identifiants du registre (histoire illisible par git log)"; fi
+  # clôture en masse (31/12/2026) : 5 lignes ou plus closes sur la branche, relues à leur demande d'origine (bloquant sous --strict)
+  if [ "$BASE" != HEAD ]; then S=$(registre masse "$BASE") || echec "contrôle des clôtures en masse en erreur (python3)"; rendre "$S"; fi
   # forme d'un identifiant neuf (16/11/2026) : la première cellule d'une ligne d'une table à identifiants du registre ou
   # de son archive, absente avant l'arrivée de cette règle dans le projet (parent du premier commit qui pose ce script
   # avec la marque ci-dessous ; script pas encore commité : le dernier commit), a la forme de passation, un préfixe de 2 à
