@@ -102,6 +102,57 @@ class Validation(unittest.TestCase):
         self.assertTrue(any("source" in e for e in load_with("places.toml", edit)))
 
 
+class WrittenAsTheyAre(unittest.TestCase):
+    """The ids and figures app.js puts into the page without escaping them: HTML in one of them fails the build."""
+    HTML = 'x"><b>'
+
+    def with_data(self, call, **files):
+        """Run `call()` with some files of data/ replaced (path: edit); return what the build said when it stopped, "" if it did not."""
+        d, old, err = Path(tempfile.mkdtemp()), build.DATA, io.StringIO()
+        try:
+            shutil.copytree(ROOT / "data", d / "data")
+            for path, edit in files.items():
+                p = d / "data" / path
+                p.write_text(edit(p.read_text(encoding="utf-8") if p.exists() else "{}"), encoding="utf-8")
+            build.DATA = d / "data"
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    call()
+                except SystemExit:
+                    return err.getvalue()
+            return ""
+        finally:
+            build.DATA = old
+            shutil.rmtree(d)
+
+    def test_category_and_group_ids(self):
+        for old in ('id = "places"', 'id = "museums-and-exhibitions"'):
+            errors = load_with("places.toml", lambda t, old=old: t.replace(old, f"id = '{self.HTML}'", 1))
+            self.assertTrue(any("bad category or group id" in e for e in errors), old)
+
+    def test_icon_of_a_need(self):
+        cats, _ = load_quiet(lambda t: t)
+        ids = {r["id"] for c in cats for r in c["resources"]}
+        with mock.patch.object(Path, "exists", return_value=True):  # a file of that name in media/icons/ is not enough
+            self.assertIn("icon must name", self.with_data(lambda: build.needs(cats, ids), **{
+                "journeys.toml": lambda t: t.replace('icon = "children"', f"icon = '{self.HTML}'", 1)}))
+
+    def test_stars(self):
+        for v, ok in ((12, True), (0, True), (self.HTML, False), (True, False), (-1, False), (None, False)):
+            said = self.with_data(build.metrics, **{"metrics.json": lambda _, v=v: json.dumps({"a": {"stars": v}, "b": {}})})
+            self.assertEqual(said == "", ok, (v, said))
+
+    def test_figures_of_the_fan_communities(self):
+        self.assertEqual(self.with_data(build.passion), "")
+        for file, table in (("clubs-by-country.json", "countries"), ("population.json", "population")):
+            for k, v in (("FR", self.HTML), ("FR", None), (self.HTML, 3)):
+                def edit(t, table=table, k=k, v=v):
+                    d = json.loads(t)
+                    d[table][k] = v
+                    return json.dumps(d)
+                self.assertIn(file, self.with_data(build.passion, **{"backend/" + file: edit}), (k, v))
+
+
 class Pages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

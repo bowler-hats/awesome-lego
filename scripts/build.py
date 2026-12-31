@@ -88,6 +88,9 @@ def load():
         where = path.name
         if c.get("id") != path.stem:
             errors.append(f"{where}: category.id must be '{path.stem}'")
+        for x in [c, *c.get("groups", [])]:  # app.js writes these ids into the page as they are
+            if not ID.fullmatch(str(x.get("id", ""))):
+                errors.append(f"{where}: bad category or group id '{x.get('id')}'")
         for k in ("name_en", "name_fr"):
             if not c.get(k):
                 errors.append(f"{where}: category.{k} missing")
@@ -327,7 +330,16 @@ def rank_check(cats):
 
 def metrics():
     p = DATA / "metrics.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    m = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    bad = [f"metrics.json: {i}: stars must be a whole number" for i, x in m.items() if not whole(x.get("stars", 0))]
+    if bad:
+        fail(bad)
+    return m
+
+
+def whole(n):
+    """A whole number, zero or more: app.js writes the figures into the page as they are."""
+    return type(n) is int and n >= 0
 
 
 def regime(r, category):
@@ -564,7 +576,7 @@ def needs(cats, ids):
             bad.append(f"{w}: groups must be <category>/<group> ids: {sorted(set(j.get('groups', [])) - groups)}")
         if j.get("scope") not in RANK_SCOPES:
             bad.append(f"{w}: scope must be one of {sorted(RANK_SCOPES)}")
-        if j.get("icon") is not None and not (ROOT / "media" / "icons" / f"{j['icon']}.svg").exists():
+        if j.get("icon") is not None and not (ID.fullmatch(str(j["icon"])) and (ROOT / "media" / "icons" / f"{j['icon']}.svg").exists()):
             bad.append(f"{w}: icon must name a file of media/icons/ (without .svg)")
         if j.get("audience") not in (None, *AUDIENCES):
             bad.append(f"{w}: audience must be one of {list(AUDIENCES)}")
@@ -601,6 +613,10 @@ def passion():
     if not (cf.exists() and pf.exists()):
         return None
     c, p = json.loads(cf.read_text(encoding="utf-8")), json.loads(pf.read_text(encoding="utf-8"))
+    bad = [f"clubs-by-country.json: {k}: {n!r}: a country code and a whole number needed" for k, n in c["countries"].items() if not (re.fullmatch("[A-Z]{2}", k) and whole(n))]
+    bad += [f"population.json: {k}: {n!r}: a country code and a whole number needed" for k, n in p["population"].items() if not (re.fullmatch("[A-Z]{2}", k) and whole(n))]
+    if bad:
+        fail(bad)
     return {"source": c["source"], "date": c["date"], "pop_source": p["source"], "pop_year": p["year"],
             "rows": [{"c": k, "n": n, "pop": p["population"].get(k)} for k, n in c["countries"].items()]}
 
