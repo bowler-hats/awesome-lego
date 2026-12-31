@@ -4,6 +4,15 @@ One short entry per version; the details are in its pull request and its commits
 
 # v4.x — The directory for builders of every age: children, their parents and teachers, as well as adults; an about page says how it is made and how to take part.
 
+## v4.16.1 (2026-12-31)
+README: a link to the published versions, beside the website and its feed. No page of the website changes.
+
+Build: a malformed category or group id, icon of a need, number of GitHub stars or figure of the fan communities now stops the build, since the pages write most of these values as they are.
+
+Pages: the script escapes every text and value it writes in the page, as it already did for the data people suggest. Nothing changes on screen.
+
+Website: rebuilt with updated dependencies or files, nothing a visitor reads changes.
+
 ## v4.16.0 (2026-12-29)
 The Observatory opens with what it shows, its chart of the last signs of life leaves out the categories it does not measure, and its table of brands fits every screen without a cut heading. The table of the directory lines its categories up again, and the About page keeps the place when the language changes.
 
