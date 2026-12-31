@@ -1,0 +1,37 @@
+// Screens compared before and after a pull request (shared workflow before-after.yml), all built by tests/before_after_pages.py.
+// They come on top of the previews of scripts/previews.py, which stay the place to handle the pages and choose between versions.
+// The names of the views are in French, like the page that shows them. The browser of the shared tool is French: the website
+// sends it to its French pages, and the English ones are reached by the button of the language.
+const english = async (page) => { await Promise.all([page.waitForURL((url) => !url.pathname.includes('/fr/')), page.click('#langbtn')]); await page.waitForLoadState('networkidle'); };
+// What is folded is opened: it is seen, and its hidden places no longer vary from one reading to the next.
+const unfold = (selector) => (page) => page.evaluate((s) => { for (const el of document.querySelectorAll(s)) el.open = true; }, selector);
+const criteria = unfold('details.crit');
+export default {
+  title: 'Awesome LEGO',
+  // media/site-preview*.png stay out: they show the version, taken again at each release for the README.
+  paths: ['site-src', 'data', 'media/fonts', 'media/icons', 'media/logos', 'media/logo.svg', 'media/social.png', 'scripts/build.py', 'scripts/previews.py', 'scripts/compare.html', 'scripts/social_image.py'],
+  prepare: 'if [ -f tests/before_after_pages.py ]; then python3 tests/before_after_pages.py; else python3 scripts/build.py --site-only; fi', // a base older than that file
+  root: 'site',
+  time: '2026-12-29T00:00:00Z',
+  // Not screens of their own: the pages declared below under another address, an entry or a filter of the directory, the
+  // copies of the website under a preview.
+  ignore: /^(\.\.\/)*about\/|\/about\/#|#(entry|cat|crit)=|#(q|map)$|^$|^#|#top$|preview\/1\/(?!c\/$|compare\/$)/,
+  views: [
+    { name: 'Accueil', url: 'fr/' },
+    { name: 'Accueil, en anglais', url: 'fr/?en', steps: english },
+    { name: 'Carte dépliée', url: 'fr/?map', element: '#mapd', steps: unfold('#mapd') },
+    { name: 'Annuaire en tableau', url: 'fr/#view=table' },
+    { name: 'Points forts et faibles, toutes les fiches', url: 'preview/points.html' },
+    { name: 'Observatoire', url: 'fr/#observatory' },
+    { name: 'À propos', url: 'fr/about/', steps: criteria },
+    { name: 'À propos, en anglais', url: 'fr/about/?en', steps: async (page) => { await english(page); await criteria(page); } },
+    { name: 'Coffre fermé', url: 'vault/' },
+    { name: 'Coffre ouvert', url: 'vault/#open' },
+    { name: 'Page introuvable', url: '404.html' },
+    { name: 'Image de partage', url: 'preview/social.html' },
+    { name: 'Aperçus, liste', url: 'preview/' },
+    { name: 'Aperçu, bandeau', url: 'preview/1/fr/about/', steps: criteria },
+    { name: 'Aperçus, versions d’une demande', url: 'preview/1/c/' },
+    { name: 'Aperçus, côte à côte', url: 'preview/1/compare/' },
+  ],
+};

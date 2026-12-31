@@ -40,6 +40,13 @@ fetch() {   # named refspecs: a clone made for one branch (--single-branch) has 
   git fetch -q origin "${specs[@]}"
 }
 pr() { api "repos/$repo/pulls/$n" --jq "$1"; }
+before_after() {   # the page of the shared before/after for this head, when there is one, for the session to show; never stops the script
+  local name found=""
+  for name in before-after.html before-after-to-check.html; do
+    found=$(api "repos/$repo/actions/artifacts?name=$name&per_page=100" --jq "[.artifacts[] | select(.workflow_run.head_sha == \"$head\" and (.expired | not))] | max_by(.id) // empty | \"\(.workflow_run.id)/artifacts/\(.id)\"" 2>/dev/null) || continue
+    [ -z "$found" ] || echo "before and after of what is displayed ($name): https://github.com/$repo/actions/runs/$found"
+  done
+}
 
 [ "$(pr .state)" = open ] || { echo "#$n is not open" >&2; exit 1; }
 [ "$(pr .head.repo.full_name)" = "$repo" ] || { echo "#$n comes from a fork: its branch cannot be pushed from here" >&2; exit 1; }
@@ -160,6 +167,7 @@ while :; do
       sleep 5
     done
   done
+  before_after
   if [ "$bad" = juge ]; then
     page=$(api repos/bowler-hats/.github/contents/garde/approvers.json --jq '.content | gsub("\\s"; "") | @base64d | fromjson | .page') || page=""
     echo "the guard's judge is red on $head: its summary says why; when it asks for the owner's signature, the approval link: $page#v=1&repo=$repo&rid=$(api "repos/$repo" --jq .id)&pr=$n&sha=$head" >&2
