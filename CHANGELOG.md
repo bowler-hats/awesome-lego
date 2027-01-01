@@ -4,6 +4,11 @@ One short entry per version; the details are in its pull request and its commits
 
 # v4.x — The directory for builders of every age: children, their parents and teachers, as well as adults; an about page says how it is made and how to take part.
 
+## v4.16.2 (2027-01-01)
+The maintenance, contribution and data pages of the repository read faster: short paragraphs, lists and two drawings. No rule changes.
+
+Website: rebuilt with updated dependencies or files, nothing a visitor reads changes.
+
 ## v4.16.1 (2026-12-31)
 README: a link to the published versions, beside the website and its feed. No page of the website changes.
 
