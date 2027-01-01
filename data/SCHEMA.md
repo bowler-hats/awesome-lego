@@ -1,6 +1,8 @@
 # Data schema
 
-One TOML file per category in `data/`. Every text shown on the website exists in English (`_en`) and French (`_fr`); the README and the full list use English. A proposed entry may come in English only: without `summary_fr`, it carries no French text at all, the build warns « French translation missing », the French page shows the English texts marked as English, and the monthly review adds the French texts.
+One TOML file per category in `data/`. Every text shown on the website exists in English (`_en`) and French (`_fr`); the README and the full list use English.
+
+A proposed entry may come in English only: without `summary_fr`, it carries no French text at all. The build warns « French translation missing », the French page shows the English texts marked as English, and the monthly review adds the French texts.
 
 ```toml
 [category]
@@ -84,7 +86,7 @@ kind = "official"                        # official | read | third-party; a make
 
 Regimes (`regime`, on a group or an entry): what keeps an entry current, and so how its status is read.
 - `activity` (default): a site, a channel, a forum, software. The status follows `last_activity`: active up to 6 months, slow up to 12, inactive beyond; a recurring event with an announced `next_date` stays active.
-- `work`: a finished work whose value does not depend on new posts (book, article, guide, glossary, standard, ruling, patent). `last_activity` is the date of its latest edition or revision, shown as such; the status is active, or archived once a review finds it outdated, or dead when it is gone.
+- `work`: a finished work whose value does not depend on new posts (book, article, guide, glossary, standard, ruling, patent). `last_activity` is the date of its latest edition or revision, shown as such. The status is active, archived once a review finds it outdated, or dead when it is gone.
 - `operating`: an entity that is open or closed (place, shop, marketplace, brand, club, programme). Its posts do not measure it; the review checks that it still operates (`checked`); the status is active, archived or dead.
 
 Access (`access`): what the value describes depends on the category, and a value outside its category fails the build. Labels: `site-src/strings.json`, keys `acc_<context>_<value>`.
@@ -100,15 +102,41 @@ Sizes (`size`, unit): sets | brands | members | topics | posts | subscribers | v
 Writing rules:
 - Impersonal, factual, short. No marketing words. Facts not verified are left out or marked in `confidence`.
 - Numbers: decimal point, no thousands separator (`42003`, `4.95 €`).
-- The brand. English: "official LEGO". French: « LEGO officiel » is a label only (a filter, a legend, a heading against « marques alternatives »); in a sentence, « de marque LEGO » for a product (sets, parts, minifigures, prices), « du groupe LEGO » for what the company runs (shop, stores, centres), « sous enseigne LEGO » for a store or a place run by a partner (LEGO Certified Stores, LEGOLAND parks). Proper names keep their form (LEGO Ideas, LEGO.com).
-- Dates in texts: the month in letters, abbreviated (3 Jul 2027, 3 juil. 2027, 1er avr.; Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec; janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.), never 2027-07-03 nor 03/07/2027. Data fields (`checked`, `next_date`…) stay ISO dates; the website writes them the same way.
-- The card's text (`summary_*`): what sets the entry apart, in one or two sentences of 35 words at most; it does not repeat the name, the group, the country or the tags, and starts with what distinguishes the entry. Everything else of the card's legend comes from structured fields (`city`, `size`, `recurrence`, `next_date`, `funding`).
+- The brand, in English: "official LEGO". In French, « LEGO officiel » is a label only (a filter, a legend, a heading against « marques alternatives »); in a sentence:
+  - « de marque LEGO » for a product (sets, parts, minifigures, prices);
+  - « du groupe LEGO » for what the company runs (shop, stores, centres);
+  - « sous enseigne LEGO » for a store or a place run by a partner (LEGO Certified Stores, LEGOLAND parks).
+- Proper names keep their form (LEGO Ideas, LEGO.com).
+- Dates in texts: the month in letters, abbreviated (3 Jul 2027, 3 juil. 2027, 1er avr.), never 2027-07-03 nor 03/07/2027. Data fields (`checked`, `next_date`…) stay ISO dates; the website writes them the same way.
+  - English: Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec.
+  - French: janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.
+- The card's text (`summary_*`): what sets the entry apart, in one or two sentences of 35 words at most, starting with what distinguishes it. It does not repeat the name, the group, the country or the tags.
+- Everything else of the card's legend comes from structured fields (`city`, `size`, `recurrence`, `next_date`, `funding`).
 - No abbreviations except proper names, technical terms (API, CSV, RSS) and the months of dates. Write "custom builds" / « créations originales » rather than MOC.
 - Prices including taxes.
 
 ## Other data files
 
 - `brands`, `funding`, `makers` and `audience` are read at the source and never deduced from the texts.
-- `data/journeys.toml`: the needs of "Where to start" (`[[need]]`), in display order: `id`, `title_en`, `title_fr`; `category` (the icon of the tile and its last link, the whole category); optional `icon` (a file of `media/icons/`, without `.svg`, when the category's icon does not fit the need); `groups` (`<category>/<group>`, where the entries of the tile come from); `scope` (`country`, `language` or `intl`: how the visitor is matched, from the browser); optional `mode = "brand"` (entries open the brand mode of the search); optional `audience = "children"` or `"adults"` (only the entries of that public; the tile ends on its filter instead of the category); optional `reference = {FR = "<id>", default = "<id>"}` (the reference of the visitor's country or language first: national calendar, directory of associations, comparator; else `default`). The entries of a tile are those of its groups ranked for the visitor (`rank` in the visitor's country or language, then `intl`). An unknown id, group, category, scope or key fails the build.
-- `data/backend/`: figures used by the website but not listed as entries, each file with its `source`, its reading `date` and its source `kind`. `clubs-by-country.json`: fan communities per country (ISO 3166-1 alpha-2) in the official LEGO Fan CoLab directory. `population.json`: World Bank population (SP.POP.TOTL) of the same countries.
+- `data/journeys.toml`: the needs of "Where to start"; see below.
+- `data/backend/`: figures used by the website but not listed as entries, each file with its `source`, its reading `date` and its source `kind`.
+  - `clubs-by-country.json`: fan communities per country (ISO 3166-1 alpha-2) in the official LEGO Fan CoLab directory.
+  - `population.json`: World Bank population (SP.POP.TOTL) of the same countries.
 - `data/metrics.json`: the last activity reading (stars, last activity, archived), written by `scripts/refresh.py` where it runs, not kept in git; the published website carries it as `metrics.json`.
+
+### Needs of "Where to start"
+
+`data/journeys.toml` holds one `[[need]]` per tile, in display order. An unknown id, group, category, scope or key fails the build.
+
+| Key | Value |
+|---|---|
+| `id`, `title_en`, `title_fr` | the need and its titles |
+| `category` | the icon of the tile and its last link, the whole category |
+| `groups` | `<category>/<group>`, where the entries of the tile come from |
+| `scope` | `country`, `language` or `intl`: how the visitor is matched, from the browser |
+| `icon` (optional) | a file of `media/icons/`, without `.svg`, when the category's icon does not fit the need |
+| `mode` (optional) | `"brand"`: entries open the brand mode of the search |
+| `audience` (optional) | `"children"` or `"adults"`: only the entries of that public; the tile ends on its filter instead of the category |
+| `reference` (optional) | `{FR = "<id>", default = "<id>"}`: shown first, the reference of the visitor's country or language (national calendar, directory of associations, comparator), else `default` |
+
+The entries of a tile are those of its groups ranked for the visitor: `rank` in the visitor's country or language, then `intl`.
