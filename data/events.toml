@@ -2806,7 +2806,7 @@ kind = "read"
 [[resource]]
 id = "fani-klockow-kalendarz-2027"
 name = "Fani Klocków: kalendarz klockowych eventów 2027"
-url = "https://faniklockow.pl/2026/12/10/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
+url = "https://faniklockow.pl/2026/12/27/kalendarz-klockowych-eventow-w-polsce-2027-rok/"
 group = "calendars"
 rank = {PL = 1}
 rank_reason_en = "Agenda for 2027 updated on 10 Dec 2026 with 7 events, each with date, venue, organiser, description and ticket price where published."
